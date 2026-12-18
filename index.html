@@ -663,6 +663,74 @@ footer .flinks .link:hover{color:var(--ink)}
 .legal .note{margin-top:30px;padding:14px 16px;border-radius:14px;background:rgba(246,239,227,.05);color:var(--ink-soft);font-size:14px}
 .legal .actions{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
 /* === /LEGAL PAGES ======================================================= */
+
+/* === PHONES ONLY (max 759px): fit each screen's key content in the first view. Desktop rules are untouched. === */
+@media (max-width:759px){
+  /* home: compact hero, seven decades in a 4-up grid */
+  .hero{gap:10px;padding:4px 0 8px}
+  .hero .fan{height:clamp(120px,22vh,200px)}
+  .fan .tc{width:clamp(84px,24vw,120px)}
+  .hero h1{font-size:clamp(26px,7.6vw,34px)}
+  .hero p{font-size:15px;line-height:1.45;margin-top:8px}
+  .hero .actions{margin-top:14px;gap:8px;flex-wrap:nowrap}
+  .hero .actions .btn{min-height:42px;padding:0 16px;font-size:15px}
+  #app:has(.hero) .band-title{margin:6px 0 10px;font-size:24px}
+  .decades{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:20px}
+  .dec{min-height:76px;padding:8px 9px;border-radius:14px}
+  .dec .n{font-size:clamp(17px,5vw,22px)}
+  .dec .c{display:none}
+  .dec .rec{width:64px;height:64px;right:-22px;top:-22px}
+  /* draft: one-row year pills, small year, smaller sleeve */
+  .bar{padding:2px 0 8px;gap:8px}
+  .years{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;width:100%}
+  .ypill{min-width:0;min-height:32px;padding:0;font-size:11px}
+  .draft-head{flex-wrap:nowrap;align-items:center;margin-bottom:10px}
+  .bigyear{font-size:44px}
+  .draft-head .toggle{font-size:12px;min-height:36px;text-align:right}
+  .stage{padding:16px;gap:10px;border-radius:22px}
+  .sleeve{width:min(46%,190px)}
+  .song-t{font-size:clamp(24px,7vw,30px);margin:4px 0 2px}
+  .song-a{font-size:16px}
+  .stage .actions{margin-top:10px;gap:8px}
+  .stage .actions .btn{min-height:42px;padding:0 16px;font-size:15px}
+  .stage .play.big{width:44px;height:44px}
+  .chatnote{font-size:13px;margin-top:6px}
+  .list{margin-top:14px}
+  /* all-ten grid: compact two-column rows so all ten fit, play counts included */
+  #app:has(.pickgrid) .draft-head{display:none}
+  .pickhead{margin:0 0 10px;gap:6px 10px}
+  .pickhead h2{font-size:22px}
+  .pickhead p{font-size:13px}
+  .pickhead .actions .btn{min-height:38px;padding:0 14px;font-size:14px}
+  .votebar{gap:10px}.vclock{width:48px;height:48px;font-size:18px}
+  .stage:has(.pickgrid){padding:12px}
+  .pickgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 6px}
+  .tile{border-radius:12px}
+  .tile .tp{display:grid;grid-template-columns:50px minmax(0,1fr);align-items:center;border-radius:12px;min-height:58px}
+  .tile .tp:hover{transform:none}
+  .tile .cover{width:50px;height:50px;align-self:stretch;height:100%;min-height:50px}
+  .tile .tx{padding:9px 8px 5px 8px;text-align:left}
+  .tile .tx b{font-size:13px}
+  .tile .tx span{font-size:11px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tile .play{top:auto;bottom:4px;left:4px;right:auto;width:28px;height:28px}
+  .tile .play svg{width:12px;height:12px}
+  .tile .badge{top:-9px;left:auto;right:6px;padding:1px 7px;font-size:9px;z-index:3}
+  .tile .cnum{top:3px;left:3px;min-width:22px;height:22px;font-size:13px;border-radius:7px;padding:0 3px}
+  .tile .cnum~.badge{left:auto}
+  .tile .vote{grid-column:1/-1;padding:0 8px 6px}
+  .tile .ptick{margin-top:2px;font-size:13px}
+  .tile .ptick small{display:none}
+}
+@media (max-width:759px) and (max-height:720px){   /* small phones (e.g. iPhone SE) */
+  .hero .fan{display:none}
+  .hero p{font-size:14px}
+  .bar{padding-bottom:4px}
+  .pickhead p{display:none}
+  .pickhead h2{font-size:20px}
+  .pickgrid{gap:10px 6px}
+  .tile .tp{min-height:50px}.tile .cover{min-height:46px}
+  .tile .tx{padding:7px 8px 3px}
+}
 </style>
 </head>
 <body>
