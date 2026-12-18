@@ -589,6 +589,16 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
 .tile.rvd.best .tp{box-shadow:var(--shadow-glow-gold),0 0 0 3px var(--gold)}.tile.rvd.best .badge{opacity:1;transform:none;background:var(--gold);color:var(--on-gold)}
 .tile.rvd.best .ptick b{color:var(--gold-text)}
 .tile .cnum~.badge{left:58px}
+/* all-ten grid fits one screen on desktop (fitGrid sizes the tiles to the space left) */
+@media (min-width:760px){
+  #app:has(.pickgrid) .bigyear{font-size:72px}
+  #app:has(.pickgrid) .draft-head{margin-bottom:12px}
+  #app:has(.pickgrid) .stage{padding:22px 32px 26px}
+  #app:has(.pickgrid) .pickhead{margin:0 0 12px}
+  #app:has(.pickgrid) .pickhead h2{font-size:clamp(26px,3vw,38px)}
+  .pickgrid.fit .tile .tx{padding:8px 10px 10px}
+}
+@media (min-width:760px) and (max-height:800px){#app:has(.pickgrid) .draft-head{display:none}}   /* short screens: the year pill already says which year */
 @media (max-width:760px){.smbtn{padding:0 10px!important}.smbtn #smLbl{display:none}.smbtn::after{content:"Stream"}}
 .autogo{overflow:hidden}.autogo .fill{position:absolute;inset:0;background:rgba(0,0,0,.2);transform-origin:left;transform:scaleX(0);animation:fill var(--dwell) linear forwards}
 /* streamer mode */
@@ -16250,6 +16260,7 @@ async function reveal() {
         ${playBtn(s)}<span class="badge" aria-hidden="true">Picked</span></div>`).join('')}</div></div>`;
     const list = $('.list'); if (list) list.hidden = true;
     Player.sync();
+    fitGrid(true);
     if (voting) { Vote.paint(); Vote.tick(); announce(`Chat vote open for ${STREAM.secs} seconds. Type 1 to ${S.songs.length}.`); }
     return;
   }
@@ -16266,7 +16277,7 @@ async function reveal() {
       <div class="actions">${playBtn(s, true)}<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button></div>
       ${s.external_url ? `<a class="link small" href="${esc(s.external_url)}" target="_blank" rel="noopener">Listen on ${esc(s.external_label || 'Apple Music')}</a>` : '<span class="small" style="color:var(--ink-muted)">No preview found for this one</span>'}
       ${streaming() ? `<p class="chatnote">Chat votes once all ten are out. This is number <b>${S.shown}</b>.</p>` : ''}
-      <div class="actions"><button class="btn sec next wait" style="--dwell:${ms(DWELL_MS)}ms" id="nextBtn" data-act="next" disabled><span class="fill"></span><span style="position:relative">${S.shown === SONGS_PER_YEAR ? 'See all ten' : 'Next song'}</span></button><span class="swipe-hint">or swipe left</span></div>
+      <div class="actions"><button class="btn sec next wait" style="--dwell:${ms(DWELL_MS)}ms" id="nextBtn" data-act="next" disabled><span class="fill"></span><span style="position:relative">${S.shown === SONGS_PER_YEAR ? 'See all ten' : 'Next song'}</span></button>${S.shown < SONGS_PER_YEAR ? '<button class="btn sec" data-act="seeall">See all ten</button>' : ''}<span class="swipe-hint">or swipe left</span></div>
     </div>
   </div>`;
   announce(`Song ${S.shown} of ${SONGS_PER_YEAR}: ${s.title} by ${s.artist}`);
@@ -16326,6 +16337,23 @@ async function pickSong(id, el, how = {}) {
    (one shared rising tide: small songs stop early, the biggest climbs longest). Plays come from the server (Last.fm,
    kept fresh by the sync job) and are only released once the pick is made; practice/offline falls back to the chart score. ---- */
 const REVEAL_MS = 3400;
+/* Desktop: size the ten tiles so both rows (including the play counts that appear after a pick) fit without scrolling. */
+function fitGrid(toTop) {
+  const g = $('.pickgrid'); if (!g) return;
+  if (innerWidth < 760 || g.children.length < 6) { g.classList.remove('fit'); g.style.cssText = ''; return; }
+  const cols = 5, rows = Math.ceil(g.children.length / cols), gap = 14;
+  g.classList.add('fit'); g.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`; g.style.maxWidth = ''; g.style.marginInline = 'auto';
+  if (toTop) scrollTo({ top: 0, behavior: 'instant' });
+  const t = g.querySelector('.tile'), cov = t.querySelector('.cover');
+  const textH = t.getBoundingClientRect().height - cov.getBoundingClientRect().height + (t.querySelector('.ptick') ? 0 : 46) - (t.querySelector('.vote')?.offsetHeight || 0);
+  const pad = parseFloat(getComputedStyle(g.closest('.stage')).paddingBottom) || 24;
+  const avail = innerHeight - (g.getBoundingClientRect().top + scrollY) - pad - 12;
+  const w = Math.floor((avail - rows * textH - (rows - 1) * gap) / rows);
+  const full = g.parentElement.clientWidth;
+  g.style.maxWidth = Math.min(full, Math.max(cols * 100 + (cols - 1) * gap, cols * w + (cols - 1) * gap)) + 'px';
+}
+let fitRaf = 0;
+addEventListener('resize', () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => fitGrid()); });
 async function handStats(list, pickId) {
   await (list.full || Promise.resolve());
   await Live.start();
@@ -16362,7 +16390,8 @@ async function pickReveal(s, byChat) {
   const list = S.songs, y = S.years[S.yi], last = S.years.every(x => S.picks[x]);
   if (!list.done) await (list.full || Promise.resolve());
   if (!box.isConnected || S.songs !== list) return;
-  if (!box.querySelector('.pickgrid')) { S.shown = list.length; await reveal(); if (!box.isConnected) return; }   // picked early: bring up the all-ten grid
+  if (!box.querySelector('.pickgrid')) { S.shown = list.length; await reveal(); if (!box.isConnected) return; }
+  else if (scrollY > 0) scrollTo({ top: 0, behavior: still() ? 'instant' : 'smooth' });   // picked early: bring up the all-ten grid
   const goLabel = last ? (S.tourNext ? 'Use this deck' : 'Battle with this deck') : 'Next year';
   const mine = list.findIndex(x => x.id === s.id), who = byChat ? 'Chat' : 'You';
   const st0 = handStats(list, s.id);
@@ -17314,6 +17343,7 @@ document.addEventListener('click', async e => {
   else if (act === 'decade') startDecade(+el.dataset.d, el);
   else if (act === 'play') { const s = songById(el.dataset.play); if (s) Player.id === s.id ? Player.stop() : Player.play(s); }
   else if (act === 'next') { el.disabled = true; Player.stop(); clearTimeout(autoplayTimer); reveal(); }
+  else if (act === 'seeall') { el.disabled = true; Player.stop(); clearTimers(); S.shown = SONGS_PER_YEAR; reveal(); }   // skip straight to the all-ten grid (in streamer mode the chat vote opens there)
   else if (act === 'pick') pickSong(el.dataset.id, el);
   else if (act === 'continue') advance();
   else if (act === 'respin') respin();
