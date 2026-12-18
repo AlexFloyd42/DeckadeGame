@@ -589,6 +589,18 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
 .tile.rvd.best .tp{box-shadow:var(--shadow-glow-gold),0 0 0 3px var(--gold)}.tile.rvd.best .badge{opacity:1;transform:none;background:var(--gold);color:var(--on-gold)}
 .tile.rvd.best .ptick b{color:var(--gold-text)}
 .tile .cnum~.badge{left:58px}
+/* home: every decade fits on the first screen on desktop (one row of seven, hero sized to the window height) */
+@media (min-width:900px){
+  .hero{padding:clamp(4px,2vh,28px) 0 clamp(8px,2.5vh,40px)}
+  .hero h1{font-size:clamp(34px,min(4.4vw,6.4vh),56px)}
+  .hero p{margin-top:12px}
+  .fan{height:clamp(220px,min(30vw,40vh),420px)}
+  #app:has(.hero) .band-title{margin-top:0;margin-bottom:14px;font-size:clamp(26px,4vh,40px)}
+  .decades{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;padding-bottom:24px}
+  .dec{min-height:clamp(120px,19vh,190px);padding:16px}
+  .dec .n{font-size:clamp(24px,2.1vw,40px)}
+  .dec .rec{width:110px;height:110px;right:-34px;top:-34px}
+}
 /* all-ten grid fits one screen on desktop (fitGrid sizes the tiles to the space left) */
 @media (min-width:760px){
   #app:has(.pickgrid) .bigyear{font-size:72px}
