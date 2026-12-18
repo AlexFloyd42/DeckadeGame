@@ -581,22 +581,14 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
 .savedeck{margin:22px auto 0;max-width:460px;display:grid;gap:8px;text-align:center}.savedeck .actions{justify-content:center;flex-wrap:nowrap;margin:0}.savedeck input{font:inherit;font-size:16px;padding:10px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface-raised);color:var(--ink);flex:1 1 auto;min-width:0}
 
 /* === STREAMER MODE + PICK REVEAL ======================================== */
-.rvlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rvr{display:grid;grid-template-columns:26px 48px minmax(0,1.2fr) minmax(70px,2fr) minmax(7ch,auto);text-align:left;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:14px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--line);animation:pop .4s var(--ease) backwards;animation-delay:calc(var(--i)*35ms);transition:box-shadow .4s,background .4s}
-.rvr .no{font:700 14px var(--font-mono);color:var(--ink-muted);text-align:center}
-.rvr .cover{width:48px;border-radius:8px}
-.rvr .tx{line-height:1.25}.rvr .tx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rvr .tx .ar{font-size:13px;color:var(--ink-soft)}
-.rvr .tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font:800 11px/1.6 var(--font-sans);text-transform:uppercase;letter-spacing:.05em;background:var(--brand);color:var(--on-brand);vertical-align:1px}
-.rvr .tag:empty{display:none}.rvr .tag.gold{background:var(--gold);color:var(--on-gold)}
-.rvr .rbar{height:10px;border-radius:99px;background:var(--surface-sunken);overflow:hidden}
-.rvr .rbar i{display:block;height:100%;border-radius:inherit;background:var(--line-strong);transform-origin:left;transform:scaleX(0)}
-.rvr .num{font:700 16px var(--font-mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rvr.done .num{animation:bump .45s var(--ease)}
-.rvr.me{box-shadow:inset 0 0 0 2px var(--brand)}.rvr.me .rbar i{background:var(--brand)}
-.rvr.top{box-shadow:inset 0 0 0 2px var(--gold),0 0 30px -8px rgba(255,194,51,.55);background:linear-gradient(90deg,rgba(255,194,51,.16),var(--surface-raised) 70%)}
-.rvr.top .rbar i{background:var(--gold)}.rvr.top .num{color:var(--gold-text)}
-.rv .verdict-line{font-family:var(--font-display)}
-@media (max-width:640px){.rvr{grid-template-columns:40px minmax(0,1fr) auto;row-gap:6px;gap:10px;padding:8px 12px 10px 8px}.rvr .no{display:none}.rvr .cover{width:40px}.rvr .rbar{grid-column:2/-1;grid-row:2;height:8px}.rvr .num{grid-column:3;grid-row:1;font-size:14px}.rvr .tag{margin-left:0;display:table;margin-top:3px}}
+.tile .ptick{display:block;margin-top:6px;font:700 19px/1.2 var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .ptick b{display:inline-block}.tile .ptick small{display:block;font:700 11px var(--font-sans);color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
+.tile.counted .ptick b{display:inline-block;animation:bump .45s var(--ease)}
+.tile.rvd .tp{transition:box-shadow .4s,transform .4s var(--ease)}
+.tile.rvd.sel .tp{box-shadow:0 0 0 3px var(--brand)}.tile.rvd.sel .badge{background:var(--brand);color:var(--on-brand)}
+.tile.rvd.best .tp{box-shadow:var(--shadow-glow-gold),0 0 0 3px var(--gold)}.tile.rvd.best .badge{opacity:1;transform:none;background:var(--gold);color:var(--on-gold)}
+.tile.rvd.best .ptick b{color:var(--gold-text)}
+.tile .cnum~.badge{left:58px}
 @media (max-width:760px){.smbtn{padding:0 10px!important}.smbtn #smLbl{display:none}.smbtn::after{content:"Stream"}}
 .autogo{overflow:hidden}.autogo .fill{position:absolute;inset:0;background:rgba(0,0,0,.2);transform-origin:left;transform:scaleX(0);animation:fill var(--dwell) linear forwards}
 /* streamer mode */
@@ -16227,7 +16219,6 @@ async function reveal() {
   const picked = S.picks[S.years[S.yi]];
   if (!s) {
     const y = S.years[S.yi], used = S.respun != null, armed = S.respinArmed === y;
-    yearStats(S.songs);                                     // fetch the ten numbers now, so the reveal is instant
     const sm = streaming() && !picked;                      // streamer mode: chat votes on the ten
     if (sm && !S.songs.voted && !Vote.active && Twitch.state === 'live') Vote.start(S.songs);
     const voting = sm && Vote.active && Vote.list === S.songs;
@@ -16321,88 +16312,89 @@ async function pickSong(id, el, how = {}) {
   pickReveal(s, how.chat);
 }
 
-/* ---- After a pick: all ten numbers count up together, then the list sorts itself so you see where your pick landed.
-   The stat is the battle stat: Last.fm plays with a key, the chart score without (same numbers the battle will use). ---- */
+/* ---- After a pick: the all-ten grid stays exactly as it is and every tile's play count ticks up from zero together
+   (one shared rising tide: small songs stop early, the biggest climbs longest). Plays come from the server (Last.fm,
+   kept fresh by the sync job) and are only released once the pick is made; practice/offline falls back to the chart score. ---- */
 const REVEAL_MS = 3400;
-const statName = src => src === 'lastfm' ? 'plays' : 'chart score';
-function yearStats(list) {
-  return list.stats ||= (async () => {
-    await (list.full || Promise.resolve());
-    const key = lfmKey();
-    if (key && !S.lfmError) {
-      try { const v = await pool(list, 4, s => lastfmPlays(s, key)); return { src: 'lastfm', v: v.map(n => n || 0) }; }
-      catch { S.lfmError = true; }
-    }
-    return { src: 'chart', v: await pool(list, 4, chartScore) };
-  })();
+async function handStats(list, pickId) {
+  await (list.full || Promise.resolve());
+  if (Live.on) {
+    try { const m = await Live.rpc('reveal_hand', { p_song_ids: list.map(x => x.id), p_pick: pickId }); return { src: 'lastfm', v: list.map(x => m?.[x.id] ?? null) }; }
+    catch (e) { console.warn('reveal_hand', e); }
+  }
+  const key = lfmKey();
+  if (key && !S.lfmError) { try { return { src: 'lastfm', v: await pool(list, 4, x => lastfmPlays(x, key)) }; } catch { S.lfmError = true; } }
+  return { src: 'chart', v: await pool(list, 4, chartScore) };
 }
-function countUp(rows, vals, max) {
-  const set = (k, v) => { rows[k].querySelector('.num').textContent = fmt(Math.round(v)); rows[k].querySelector('.rbar i').style.transform = `scaleX(${v / max})`; };
+function countUp(els, vals, max) {
+  const known = k => vals[k] != null, set = (k, v) => { els[k].textContent = fmt(Math.round(v)); };
   const D = ms(REVEAL_MS);
-  if (!D) { vals.forEach((v, k) => { set(k, v); rows[k].classList.add('done'); }); return Promise.resolve(); }
+  if (!D) { vals.forEach((v, k) => { if (known(k)) { set(k, v); els[k].closest('.tile')?.classList.add('counted'); } }); return Promise.resolve(); }
   return new Promise(res => {
     const t0 = performance.now();
     const step = now => {
-      if (!rows[0]?.isConnected) return res();
-      const t = Math.min(1, (now - t0) / D), cur = max * (1 - Math.cos(Math.PI * t)) / 2;   // one shared rising tide: small songs stop early, the biggest climbs longest
-      vals.forEach((v, k) => { const x = Math.min(v, cur); set(k, x); if (x >= v && !rows[k].classList.contains('done')) { rows[k].classList.add('done'); if (k === rows.mine) buzz(10); } });
+      if (!els[0]?.isConnected) return res();
+      const t = Math.min(1, (now - t0) / D), cur = max * (1 - Math.cos(Math.PI * t)) / 2;
+      vals.forEach((v, k) => {
+        if (!known(k)) return;
+        set(k, Math.min(v, cur));
+        const tile = els[k].closest('.tile');
+        if (cur >= v && !tile.classList.contains('counted')) { tile.classList.add('counted'); if (tile.classList.contains('sel')) buzz(10); }
+      });
       t < 1 ? requestAnimationFrame(step) : res();
     };
     requestAnimationFrame(step);
   });
 }
-function flipSort(ol, order) {
-  const items = [...ol.children], first = new Map(items.map(el => [el, el.getBoundingClientRect().top]));
-  order.forEach(k => ol.append(items[k]));
-  return Promise.all(items.map(el => { const dy = first.get(el) - el.getBoundingClientRect().top; return dy ? anim(el, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 650, easing: EASE_OUT }) : null; }));
-}
 async function pickReveal(s, byChat) {
   const box = $('#stageBox'); if (!box) return advance();
   const list = S.songs, y = S.years[S.yi], last = S.years.every(x => S.picks[x]);
-  const list2 = $('.list'); if (list2) list2.hidden = true;
   if (!list.done) await (list.full || Promise.resolve());
-  if (!box.isConnected) return;
+  if (!box.isConnected || S.songs !== list) return;
+  if (!box.querySelector('.pickgrid')) { S.shown = list.length; await reveal(); if (!box.isConnected) return; }   // picked early: bring up the all-ten grid
   const goLabel = last ? (S.tourNext ? 'Use this deck' : 'Battle with this deck') : 'Next year';
-  box.innerHTML = `<div class="stage in rv" style="display:block">
-    <div class="pickhead"><div><p class="count">${y} · how the ten did</p><h2 id="rvHead">Counting…</h2><p id="rvSub">&nbsp;</p></div>
-      <div class="actions"><button class="btn pri" id="rvGo" data-act="continue" disabled><span class="fill"></span><span style="position:relative">${goLabel}</span></button></div></div>
-    <ol class="rvlist" id="rvList">${list.map((x, k) => `<li class="rvr${x.id === s.id ? ' me' : ''}" style="--i:${k}">
-      <span class="no">${k + 1}</span>${cover(x)}<span class="tx"><b>${esc(x.title)}</b><span class="ar">${esc(x.artist)}</span><span class="tag">${x.id === s.id ? (byChat ? 'Chat’s pick' : 'Your pick') : ''}</span></span>
-      <span class="rbar"><i></i></span><span class="num">0</span></li>`).join('')}</ol></div>`;
-  const go = $('#rvGo'), rows = [...box.querySelectorAll('.rvr')], mine = list.findIndex(x => x.id === s.id);
-  rows.mine = mine;
-  let st; try { st = await yearStats(list); } catch { st = { src: 'chart', v: list.map(x => x.pop || songOf(x.id)?.pop || 0) }; }
+  const mine = list.findIndex(x => x.id === s.id), who = byChat ? 'Chat' : 'You';
+  const st0 = handStats(list, s.id);
+  box.querySelector('.pickhead').innerHTML = `<div><h2 id="rvHead">Counting the plays…</h2><p id="rvSub">${who} picked ${esc(s.title)}.</p></div>
+    <div class="actions"><button class="btn pri" id="rvGo" data-act="continue" disabled><span class="fill"></span><span style="position:relative">${goLabel}</span></button></div>`;
+  const tiles = [...box.querySelectorAll('.pickgrid .tile')];
+  tiles.forEach((t, k) => {
+    t.classList.add('rvd'); t.classList.toggle('sel', k === mine); t.classList.remove('lead', 'chosen');
+    t.querySelector('.tp').disabled = true; t.querySelector('.vote')?.remove();
+    t.querySelector('.tx').insertAdjacentHTML('beforeend', '<span class="ptick"><b>0</b> <small>plays</small></span>');
+  });
+  const badge = tiles[mine]?.querySelector('.badge'); if (badge) badge.textContent = byChat ? 'Chat’s pick' : 'Your pick';
+  const go = $('#rvGo'), nums = tiles.map(t => t.querySelector('.ptick b'));
+  let st; try { st = await st0; } catch { st = { src: 'chart', v: list.map(x => x.pop || songOf(x.id)?.pop || 0) }; }
   if (!box.isConnected) return;
-  const vals = st.v.map(n => +n || 0), max = Math.max(1, ...vals), label = statName(st.src);
-  $('#rvHead').textContent = st.src === 'lastfm' ? 'Counting the plays…' : 'Counting the chart scores…';
+  const label = st.src === 'lastfm' ? 'plays' : 'chart score', pts = st.src === 'lastfm' ? 'plays' : 'points';
+  if (st.src !== 'lastfm') { $('#rvHead').textContent = 'Counting the chart scores…'; tiles.forEach(t => t.querySelector('.ptick small').textContent = 'chart score'); }
+  st.v.forEach((v, k) => { if (v == null) { nums[k].textContent = '–'; nums[k].title = 'No play count yet'; } });
+  const vals = st.v.map(n => n == null ? null : +n || 0), num = k => vals[k] ?? 0, max = Math.max(1, ...vals.map((_, k) => num(k)));
   await wait(ms(250));
-  await countUp(rows, vals, max);
+  await countUp(nums, vals, max);
   if (!box.isConnected) return;
-  const order = vals.map((_, k) => k).sort((a, b) => vals[b] - vals[a] || a - b), top = order[0];
-  const rank = 1 + vals.filter(v => v > vals[mine]).length;
-  const flat = vals.every(v => v === vals[0]);
-  if (!flat) rows.forEach((r, k) => { if (vals[k] === vals[top]) { r.classList.add('top'); if (k !== mine) { const t = r.querySelector('.tag'); t.textContent = 'Most ' + (st.src === 'lastfm' ? 'plays' : 'points'); t.classList.add('gold'); } } });
+  const order = vals.map((_, k) => k).sort((a, b) => num(b) - num(a) || a - b), top = order[0];
+  const flat = vals.every((_, k) => num(k) === num(0));
+  const rank = 1 + vals.filter((_, k) => num(k) > num(mine)).length;
+  if (!flat) tiles.forEach((t, k) => { if (num(k) === num(top)) { t.classList.add('best'); const b = t.querySelector('.badge'); b.textContent = k === mine ? (byChat ? 'Chat’s pick · Most ' + pts : 'Your pick · Most ' + pts) : 'Most ' + pts; } });
   let head, sub;
   if (flat) {
     head = 'Dead heat: all ten level.';
-    sub = `Every song in this hand has the same ${label}${st.src === 'chart' ? ' (they share a default score until Last.fm play counts are switched on)' : ''}.`;
+    sub = `Every song here has the same ${label}.`;
   } else if (rank === 1) {
-    const second = vals[order.find(k => vals[k] < vals[mine]) ?? mine];
+    const second = num(order.find(k => num(k) < num(mine)) ?? mine);
     head = byChat ? 'Chat nailed it. Top of the ten.' : 'Nailed it. Top of the ten.';
-    sub = vals[mine] > second ? `${fmt(vals[mine] - second)} more ${label === 'plays' ? 'plays' : 'points'} than the next best.` : 'The biggest song in the hand.';
+    sub = num(mine) > second ? `${fmt(num(mine) - second)} more ${pts} than the next best.` : 'The biggest song in the hand.';
   } else {
     const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
     head = `${byChat ? 'Chat’s' : 'Your'} pick came ${nth(rank)} of ${list.length}.`;
-    const ratio = vals[mine] ? vals[top] / vals[mine] : 99, big = ratio >= 1.5;
-    sub = `${list[top].title} had ${big ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + '× the ' + label + ' of ' + (byChat ? 'chat’s pick' : 'yours') : fmt(vals[top] - vals[mine]) + ' more ' + (label === 'plays' ? 'plays' : 'points')}.`;
+    const ratio = num(mine) ? num(top) / num(mine) : 99, big = ratio >= 1.5;
+    sub = `${list[top].title} had ${big ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + '× the ' + label + ' of ' + (byChat ? 'chat’s pick' : 'yours') : fmt(num(top) - num(mine)) + ' more ' + pts}.`;
   }
   $('#rvHead').textContent = head; $('#rvSub').textContent = sub;
   announce(`${head} ${sub}`);
-  buzz(rank === 1 ? [20, 40, 30] : 15);
-  await wait(ms(500));
-  if (!box.isConnected) return;
-  await flipSort($('#rvList'), order);
-  if (!box.isConnected) return;
+  buzz(rank === 1 && !flat ? [20, 40, 30] : 15);
   go.disabled = false; go.focus({ preventScroll: true });
   if (streaming()) {                           // hands-free for streamers: moves on by itself
     const D = 10000; go.classList.add('autogo'); go.style.setProperty('--dwell', D + 'ms');
