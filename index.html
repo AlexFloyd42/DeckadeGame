@@ -645,7 +645,7 @@ body.streamer .stage .actions [data-act=pick],body.streamer .row .pk{display:non
 <!-- === LIVE SERVER (Supabase) ===
      Decks, battles, play counts, bot opponents and tournament lobbies live on the Deckade Supabase project.
      If it can't be reached (or the page is opened with ?practice) everything runs in this browser instead. -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" crossorigin="anonymous"></script>
+<script id="sbjs" async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script>window.DECKADE_SERVER = { url: 'https://cjccrppqibajbdnozsue.supabase.co', key: 'sb_publishable_GA9JALZpxS2GweJZGtj4Pw_jesdM47F' };</script>
 
 <script>
@@ -15682,7 +15682,8 @@ const jsonp = (url, timeout = 8000) => new Promise((res, rej) => {
 });
 const qs = o => Object.entries(o).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)|\[.*?\]| - .*$/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
-const firstArtist = a => norm(a).split(/ (?:and|ft|feat|featuring|vs|with|x) /)[0];
+const faMemo = new Map();
+const firstArtist = a => { let v = faMemo.get(a); if (v === undefined) { v = norm(a).split(/ (?:and|ft|feat|featuring|vs|with|x) /)[0]; faMemo.set(a, v); } return v; };   // memoised: bot decks call it ~1m times
 const artistKeys = a => String(a).split(/\s*(?:,|&|\+|\/|\s(?:and|ft\.?|feat\.?|featuring|feauring|vs\.?|with|x)\s)\s*/i).map(x => norm(x).replace(/^the /, '')).filter(Boolean);   // every credited act, lead and featured
 const JUNK = /karaoke|tribute|made famous|in the style|cover version|lullaby|cast of|8 ?bit|workout|sing-?along|backing track/i;
 const score = (wantT, wantA, gotT, gotA, extra = '') => {
@@ -15884,10 +15885,17 @@ async function createTournamentApi(db) {
   };
 }
 const Live = {
-  db: null, on: false,
-  async start() {
+  db: null, on: false, ready: null,
+  start() { return this.ready ||= this._start(); },   // runs once, in the background: the page never waits for it to draw
+  async _start() {
     const cfg = window.DECKADE_SERVER;
-    if (!cfg || !window.supabase || /[?&]practice\b/.test(location.search)) return false;
+    if (!cfg || /[?&]practice\b/.test(location.search)) return false;
+    if (!window.supabase) {                    // the library loads async so it never holds up the first paint
+      const tag = document.getElementById('sbjs');
+      try { await new Promise((res, rej) => { if (!tag) return rej(); tag.addEventListener('load', res); tag.addEventListener('error', rej); setTimeout(rej, 8000); }); }
+      catch { LOBBY = LocalLobby; return false; }
+      if (!window.supabase) return false;
+    }
     try {
       this.db = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true } });
       const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000));
@@ -15915,7 +15923,7 @@ const Data = {
   async getDecades() {
     const saved = store.get('decks2', []);
     return DECADES.map(d => ({ decade: d, years: YEARS(d).length, songs: YEARS(d).map(y => DEAL(y).length).reduce((a, b) => a + b),
-      decks: houseDecks(d).length + saved.filter(x => x.decade === d).length }));
+      decks: BOTS_PER_DECADE + saved.filter(x => x.decade === d).length }));   // count only: building 1,000 bot decks per decade here held up first paint
   },
   /* 10 of the year's 20, random each time; the first three are resolved before returning, the rest stream in behind. */
   async getYearSongs(year, exclude = []) {   // exclude: ids already shown (respin); Supabase RPC will need the same param
@@ -15952,6 +15960,7 @@ const Data = {
     return out;
   },
   async saveDeck(playerName, decade, songIds) {
+    await Live.start();
     let sid = null;
     if (Live.on) {
       try { sid = await Live.rpc('save_deck', { p_deck_name: playerName || '', p_decade: decade, p_song_ids: songIds }); }
@@ -15967,6 +15976,7 @@ const Data = {
     return id;
   },
   async startBattle(deckId, opts = {}) {   // TOURNAMENT hook. opts: { me, opponent, avoid: [deck ids] }
+    await Live.start();
     const saved = store.get('decks2', []);
     const me = opts.me || saved.find(d => d.id === deckId) || S.lastDeck;
     if (Live.on && isUuid(deckId) && !opts.opponent) {           // scored on the server; play counts arrive only now
@@ -16318,6 +16328,7 @@ async function pickSong(id, el, how = {}) {
 const REVEAL_MS = 3400;
 async function handStats(list, pickId) {
   await (list.full || Promise.resolve());
+  await Live.start();
   if (Live.on) {
     try { const m = await Live.rpc('reveal_hand', { p_song_ids: list.map(x => x.id), p_pick: pickId }); return { src: 'lastfm', v: list.map(x => m?.[x.id] ?? null) }; }
     catch (e) { console.warn('reveal_hand', e); }
@@ -17157,7 +17168,7 @@ const Tour = {
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act^="tour-"]'); if (!el) return;
-  e.preventDefault(); Tour.act(el.dataset.act, el);
+  e.preventDefault(); Live.start().finally(() => Tour.act(el.dataset.act, el));   // tournaments need the server (or practice mode) settled first
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'tourJoin') return;
@@ -17347,7 +17358,12 @@ $('#rmBtn').addEventListener('click', () => { userStill = !userStill; store.set(
 $('#brandName').textContent = BRAND.name;
 applyMotion();
 if (streaming()) Twitch.connect(STREAM.channel); streamUI();
-Live.start().finally(() => { if (/[?&]check\b/.test(location.search)) checkLibrary(); else if (!Tour.boot()) home('fwd'); }); /* TOURNAMENT hook + LIVE SERVER */
+/* First paint never waits for the server: home draws at once and the Supabase sign-in runs behind it.
+   Only tournament links (?join= / ?tournament) wait, because the lobby needs the server. */
+const tourLink = /[?&](join|tournament)\b/.test(location.search) || location.hash === '#tournaments';
+if (/[?&]check\b/.test(location.search)) checkLibrary();
+else if (tourLink) Live.start().finally(() => { if (!Tour.boot()) home('fwd'); });   /* TOURNAMENT hook + LIVE SERVER */
+else { home('fwd'); Live.start(); }
 }
 </script>
 </body>
