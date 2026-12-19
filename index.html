@@ -309,7 +309,6 @@ footer .link{font-size:13px;color:var(--ink-soft)}
 .tile .play{position:absolute;top:8px;right:8px;width:44px;height:44px}
 .tile .badge{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:99px;background:var(--gold);color:var(--on-gold);font-weight:800;font-size:12px;opacity:0;transform:scale(.8);transition:.25s var(--ease)}
 .tile.sel .tp{box-shadow:var(--shadow-glow-gold)}.tile.sel .badge{opacity:1;transform:none}
-.respin[disabled]{opacity:.55;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.tile{animation:none}}
 .done-msg h2{margin-bottom:8px}
 .list{margin-top:22px}
@@ -810,7 +809,7 @@ mq.addEventListener?.('change', applyMotion);
    Until then everything runs in the browser:
    - Songs: the CATALOGUE below, 13,000+ real hits 1960–2019: a hand-picked 40 per year (UK and US), plus every other
      Billboard Hot 100 top-40 hit, filed under the year it first charted. Each draft shows 10 of a year's 150–330,
-     preferring songs this browser hasn't seen yet; a respin never repeats the ten just shown.
+     preferring songs this browser hasn't seen yet.
    - Snippets, artwork, links: Apple Music only (iTunes Search API, no key). Songs not on Apple Music are never dealt.
    - Battle stat: Last.fm playcount (free key: set LASTFM_KEY below, or open the page with ?lastfm=KEY).
      With no key, each song's chart score (Billboard chart run) stands in, and the page says so.
@@ -15899,7 +15898,7 @@ let statSource = 'lastfm';                   // 'lastfm' | 'chart' (no key, or k
 /* ---- Bot decks: 1,000 per decade, built the way a real player drafts ----
    Each bot is deterministic (same id = same deck, so it can be seeded server-side later) and has a personality:
    skill  = how well it judges which song is biggest (0 guesses, 1 nearly always right),
-   nostalgia = soft spot for the decade's very biggest hits, whim = chance of picking a personal favourite.
+   nostalgia = slight soft spot for the decade's very biggest hits. (Live bots are re-picked on the server by Last.fm plays.)
    For every year the bot is dealt ten songs exactly like a player (similar-sized hits around a random point of
    the ladder), then chooses one using its personality. */
 const BOTS_PER_DECADE = 1000;
@@ -15908,7 +15907,7 @@ const BOT_TAG = ['Vinyl','Cassette','B-Side','Mixtape','Encore','Needle','Jukebo
 const ladderCache = new Map();
 const ladderOf = y => { if (!ladderCache.has(y)) ladderCache.set(y, DEAL(y).filter(s => !hasNoPv(s.id)).sort((a, b) => b.pop - a.pop)); return ladderCache.get(y); };
 function houseBot(decade, k) {
-  const r = rng(decade * 7919 + k * 104729), skill = r() ** 0.8, nostalgia = r() * 0.6, whim = 0.05 + r() * 0.25;
+  const r = rng(decade * 7919 + k * 104729), skill = 0.65 + r() * 0.35, nostalgia = r() * 0.15;
   const song_ids = YEARS(decade).map(y => {
     const L = ladderOf(y); if (!L.length) return DEAL(y)[0]?.id;
     const c = r() ** 1.5 * L.length;                                        // deal ten, like the real draft
@@ -15917,9 +15916,8 @@ function houseBot(decade, k) {
       if (hand.length >= SONGS_PER_YEAR) break;
       if (hand.filter(x => firstArtist(x.artist) === firstArtist(s.artist)).length < 2) hand.push(s);
     }
-    if (r() < whim) return pick(r, hand).id;                                 // a favourite, never mind the numbers
     const best = Math.max(...hand.map(s => s.pop));
-    const judge = s => s.pop / best * (1 + nostalgia * (L.indexOf(s) < 15)) + (1 - skill) * (r() - 0.5) * 1.6;
+    const judge = s => s.pop / best * (1 + nostalgia * (L.indexOf(s) < 15)) + (1 - skill) * (r() - 0.5) * 0.6;
     return hand.reduce((a, b) => judge(b) > judge(a) ? b : a).id;
   });
   const name = k === 0 ? 'The House' : `${BOT_TAG[Math.floor(r() * BOT_TAG.length)]} ${BOT_FIRST[Math.floor(r() * BOT_FIRST.length)]}`;
@@ -16042,7 +16040,7 @@ const Data = {
       decks: BOTS_PER_DECADE + saved.filter(x => x.decade === d).length }));   // count only: building 1,000 bot decks per decade here held up first paint
   },
   /* 10 of the year's 20, random each time; the first three are resolved before returning, the rest stream in behind. */
-  async getYearSongs(year, exclude = []) {   // exclude: ids already shown (respin); Supabase RPC will need the same param
+  async getYearSongs(year, exclude = []) {   // exclude: ids to leave out
     // Songs this browser hasn't been shown yet come first, so repeat players keep meeting new tracks.
     const all = DEAL(year), seen = new Set(store.get('seen', []));
     const ok = s => !exclude.includes(s.id) && !hasNoPv(s.id);
@@ -16297,7 +16295,7 @@ document.addEventListener('pointerout', e => { const el = e.target.closest?.('.d
 /* ================= DRAFT ================= */
 function startDecade(d, btn) {
   S.decade = d; S.years = YEARS(d);
-  S.picks = {}; S.editing = false; S.deckId = null; S.respun = null; S.respinArmed = null;
+  S.picks = {}; S.editing = false; S.deckId = null;
   yearCache.clear();                         // fresh songs for every new deck
   const n = btn?.querySelector('.n'); if (n) n.style.viewTransitionName = 'yearhead';   // decade label morphs into the big year
   openYear(0, 'fwd');
@@ -16344,20 +16342,19 @@ async function reveal() {
   if (s && !('preview_url' in s)) { Object.assign(s, await resolve(s)); if (!box.isConnected) return; }   // wait for its real preview
   const picked = S.picks[S.years[S.yi]];
   if (!s) {
-    const y = S.years[S.yi], used = S.respun != null, armed = S.respinArmed === y;
+    const y = S.years[S.yi];
     const sm = streaming() && !picked;                      // streamer mode: chat votes on the ten
     if (sm && !S.songs.voted && !Vote.active && Twitch.state === 'live') Vote.start(S.songs);
     const voting = sm && Vote.active && Vote.list === S.songs;
-    const respinBtn = `<button class="btn sec respin" data-act="respin" ${used ? 'disabled' : ''}>${used ? (S.respun === y ? 'Respun' : 'Respin used on ' + S.respun) : armed ? 'Tap again: swap all ten' : 'Respin ' + y + ' (1 per deck)'}</button>`;
     const why = { none: 'No votes came in.', cancelled: 'You cancelled the chat vote.', stopped: 'The chat vote was stopped.' }[S.songs.voted];
     const head = voting
       ? `<div class="votebar"><div class="vclock" id="voteClock" style="--t:1"><span>${STREAM.secs}</span></div><div><h2 id="voteHead">Chat, which ${y} song has the most plays?</h2><p>Type a number from 1 to ${S.songs.length} in chat. <b id="voteN">0 votes</b> so far, one per viewer (their latest counts).</p></div></div>
         <div class="actions"><button class="btn sec" data-act="vote-cancel">Cancel, I'll pick</button><button class="btn dark" data-act="vote-end">End vote now</button></div>`
       : sm
       ? `<div><h2>Which ${y} song has the most plays?</h2><p>${why ? why + ' ' : Twitch.state === 'live' ? '' : 'Not connected to #' + esc(STREAM.channel) + ' chat yet. '}Pick one yourself, or run the chat vote${why ? ' again' : ''}.</p></div>
-        <div class="actions">${respinBtn}<button class="btn dark" data-act="vote-start" ${Twitch.state === 'live' ? '' : 'disabled'}>Start chat vote (${STREAM.secs}s)</button></div>`
+        <div class="actions"><button class="btn dark" data-act="vote-start" ${Twitch.state === 'live' ? '' : 'disabled'}>Start chat vote (${STREAM.secs}s)</button></div>`
       : `<div><h2>Which ${y} song has the most plays?</h2><p>${picked ? 'You backed ' + esc(picked.title) + '.' : 'All ten heard. Tap the one you think has been played the most.'}</p></div>
-        <div class="actions">${respinBtn}${picked ? '<button class="btn dark" data-act="continue">Continue</button>' : ''}</div>`;
+        <div class="actions">${picked ? '<button class="btn dark" data-act="continue">Continue</button>' : ''}</div>`;
     box.innerHTML = `<div class="stage in" style="display:block">
       <div class="pickhead">${head}</div>
       <div class="pickgrid">${S.songs.map((s, k) => `<div class="tile${picked && picked.id === s.id ? ' sel' : ''}" style="--i:${k}">
@@ -16551,22 +16548,6 @@ function advance() {
   if (S.years.every(y => S.picks[y])) return saveAndBattle();
   const nxt = S.years.findIndex((y, k) => k > S.yi && !S.picks[y]);
   openYear(nxt >= 0 ? nxt : S.years.findIndex(y => !S.picks[y]));
-}
-
-/* Respin: once per deck, swap a year's ten songs for ten different ones from the same year. Two taps, so it can't happen by accident. */
-async function respin() {
-  const y = S.years[S.yi];
-  if (S.respun != null || S.busy) return;
-  if (S.respinArmed !== y) { S.respinArmed = y; reveal(); return; }
-  S.busy = true; S.respun = y; S.respinArmed = null;
-  Player.stop(); Vote.stop();
-  if (S.picks[y] && S.songs.some(s => s.id === S.picks[y].id)) delete S.picks[y];
-  const p = Data.getYearSongs(y, S.songs.map(s => s.id));
-  yearCache.set(y, p);
-  S.songs = await p; S.shown = 0; S.busy = false;
-  $(`.ypill[data-i="${S.yi}"]`)?.classList.remove('done', 'got');
-  announce(`Respun ${y}. Ten new songs.`);
-  reveal();
 }
 
 /* swipe left on the stage = next song (touch only) */
@@ -17542,7 +17523,6 @@ document.addEventListener('click', async e => {
   else if (act === 'seeall') { el.disabled = true; Player.stop(); clearTimers(); S.shown = SONGS_PER_YEAR; reveal(); }   // skip straight to the all-ten grid (in streamer mode the chat vote opens there)
   else if (act === 'pick') pickSong(el.dataset.id, el);
   else if (act === 'continue') advance();
-  else if (act === 'respin') respin();
   else if (act === 'retryyear') openYear(+el.dataset.i, 'fwd');
   else if (act === 'year') { const k = +el.dataset.i; if (k !== S.yi) openYear(k); }
   else if (act === 'edit') { S.editing = true; openYear(+el.dataset.i, 'back'); }
