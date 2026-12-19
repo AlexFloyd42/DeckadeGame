@@ -588,6 +588,10 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
 .tile.rvd.sel .tp{box-shadow:0 0 0 3px var(--brand)}.tile.rvd.sel .badge{background:var(--brand);color:var(--on-brand)}
 .tile.rvd.best .tp{box-shadow:var(--shadow-glow-gold),0 0 0 3px var(--gold)}.tile.rvd.best .badge{opacity:1;transform:none;background:var(--gold);color:var(--on-gold)}
 .tile.rvd.best .ptick b{color:var(--gold-text)}
+/* Play-count bar: fills each tile's artwork from the bottom, height = plays ÷ the hand's top song, all rising in sync */
+.tile .cover .pbar{position:absolute;left:0;right:0;bottom:0;height:0;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(246,239,227,.42),rgba(246,239,227,.26));border-top:2px solid rgba(246,239,227,.75)}
+.tile.rvd.sel .cover .pbar{background:linear-gradient(to top,rgba(255,90,54,.5),rgba(255,90,54,.3));border-top-color:rgba(255,90,54,.9)}
+.tile.rvd.best .cover .pbar{background:linear-gradient(to top,rgba(255,194,51,.55),rgba(255,194,51,.32));border-top-color:var(--gold);transition:background .4s}
 .tile .cnum~.badge{left:58px}
 /* home: every decade fits on the first screen on desktop (one row of seven, hero sized to the window height) */
 @media (min-width:900px){
@@ -16433,8 +16437,9 @@ async function pickSong(id, el, how = {}) {
   pickReveal(s, how.chat);
 }
 
-/* ---- After a pick: the all-ten grid stays exactly as it is and every tile's play count ticks up from zero together
-   (one shared rising tide: small songs stop early, the biggest climbs longest). Plays come from the server (Last.fm,
+/* ---- After a pick: the all-ten grid stays exactly as it is and every tile's play count ticks up from zero to its own
+   total over the same REVEAL_MS, so all ten start and land together; a translucent bar over each cover rises in step
+   to plays ÷ the hand's biggest song. Plays come from the server (Last.fm,
    kept fresh by the sync job) and are only released once the pick is made; practice/offline falls back to the chart score. ---- */
 const REVEAL_MS = 3400;
 /* Desktop: size the ten tiles so both rows (including the play counts that appear after a pick) fit without scrolling. */
@@ -16465,22 +16470,20 @@ async function handStats(list, pickId) {
   if (key && !S.lfmError) { try { return { src: 'lastfm', v: await pool(list, 4, x => lastfmPlays(x, key)) }; } catch { S.lfmError = true; } }
   return { src: 'chart', v: await pool(list, 4, chartScore) };
 }
-function countUp(els, vals, max) {
+function countUp(els, vals, max, bars = []) {
   const known = k => vals[k] != null, set = (k, v) => { els[k].textContent = fmt(Math.round(v)); };
+  const fill = (k, f) => { if (bars[k]) bars[k].style.height = (known(k) ? (vals[k] / max) * f * 100 : 0) + '%'; };
+  const land = () => vals.forEach((v, k) => { fill(k, 1); if (!known(k)) return; set(k, v); const tile = els[k].closest('.tile'); tile?.classList.add('counted'); });
   const D = ms(REVEAL_MS);
-  if (!D) { vals.forEach((v, k) => { if (known(k)) { set(k, v); els[k].closest('.tile')?.classList.add('counted'); } }); return Promise.resolve(); }
+  if (!D) { land(); return Promise.resolve(); }
   return new Promise(res => {
     const t0 = performance.now();
     const step = now => {
       if (!els[0]?.isConnected) return res();
-      const t = Math.min(1, (now - t0) / D), cur = max * (1 - Math.cos(Math.PI * t)) / 2;
-      vals.forEach((v, k) => {
-        if (!known(k)) return;
-        set(k, Math.min(v, cur));
-        const tile = els[k].closest('.tile');
-        if (cur >= v && !tile.classList.contains('counted')) { tile.classList.add('counted'); if (tile.classList.contains('sel')) buzz(10); }
-      });
-      t < 1 ? requestAnimationFrame(step) : res();
+      const t = Math.min(1, (now - t0) / D), f = (1 - Math.cos(Math.PI * t)) / 2;   // same eased fraction for every song
+      if (t < 1) { vals.forEach((v, k) => { if (known(k)) set(k, v * f); fill(k, f); }); return requestAnimationFrame(step); }
+      land(); if (els.some(e => e.closest('.tile')?.classList.contains('sel'))) buzz(10);
+      res();
     };
     requestAnimationFrame(step);
   });
@@ -16502,6 +16505,7 @@ async function pickReveal(s, byChat) {
     t.classList.add('rvd'); t.classList.toggle('sel', k === mine); t.classList.remove('lead', 'chosen');
     t.querySelector('.tp').disabled = true; t.querySelector('.vote')?.remove();
     t.querySelector('.tx').insertAdjacentHTML('beforeend', '<span class="ptick"><b>0</b> <small>plays</small></span>');
+    t.querySelector('.cover')?.insertAdjacentHTML('beforeend', '<span class="pbar" aria-hidden="true"></span>');
   });
   const badge = tiles[mine]?.querySelector('.badge'); if (badge) badge.textContent = byChat ? 'Chat’s pick' : 'Your pick';
   const go = $('#rvGo'), nums = tiles.map(t => t.querySelector('.ptick b'));
@@ -16512,7 +16516,7 @@ async function pickReveal(s, byChat) {
   st.v.forEach((v, k) => { if (v == null) { nums[k].textContent = '–'; nums[k].title = 'No play count yet'; } });
   const vals = st.v.map(n => n == null ? null : +n || 0), num = k => vals[k] ?? 0, max = Math.max(1, ...vals.map((_, k) => num(k)));
   await wait(ms(250));
-  await countUp(nums, vals, max);
+  await countUp(nums, vals, max, tiles.map(t => t.querySelector('.pbar')));
   if (!box.isConnected) return;
   const order = vals.map((_, k) => k).sort((a, b) => num(b) - num(a) || a - b), top = order[0];
   const flat = vals.every((_, k) => num(k) === num(0));
