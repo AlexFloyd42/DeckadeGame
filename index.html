@@ -657,10 +657,6 @@ footer .flinks .link:hover{color:var(--ink)}
 .legal li{margin:6px 0}
 .legal a{color:var(--brand);text-underline-offset:2px}
 .legal code{font-family:var(--font-mono);font-size:.9em;background:rgba(246,239,227,.07);padding:1px 6px;border-radius:6px;word-break:break-all}
-.legal table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:14px}
-.legal th,.legal td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid rgba(246,239,227,.12)}
-.legal th{color:var(--ink-soft);font-weight:700}
-.legal .note{margin-top:30px;padding:14px 16px;border-radius:14px;background:rgba(246,239,227,.05);color:var(--ink-soft);font-size:14px}
 .legal .actions{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
 /* === /LEGAL PAGES ======================================================= */
 
@@ -17442,7 +17438,7 @@ document.addEventListener('pointerdown', e => { const p = $('#smPanel'); if (!p.
    LEGAL_EMAIL is the contact address shown on all three pages. Last reviewed against the live code on 18 Dec 2026:
    if a new service, tracker or kind of stored data is added, update the matching section here. */
 const LEGAL_EMAIL = 'support@deckade.app';   // contact for privacy and terms requests (forwarding address)
-const LEGAL_UPDATED = '18 December 2026';
+const LEGAL_UPDATED = '19 December 2026';
 const BASE_TITLE = document.title;
 const LEGAL_HASH = /^#(privacy|terms|cookies)$/;
 const SB_REF = 'cjccrppqibajbdnozsue';
@@ -17453,122 +17449,51 @@ const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${
 const myPlayerId = () => { try { return JSON.parse(localStorage.getItem(`sb-${SB_REF}-auth-token`))?.user?.id || ''; } catch { return ''; } };
 const LEGAL = {
   privacy: { title: 'Privacy policy', body: () => `
-<p>Deckade is a free music card game at deckade.app. This policy explains what information the game uses, why, and what you can do about it. "We" means the team behind Deckade, the controller of the personal data described here under UK data protection law (UK GDPR and the Data Protection Act 2018). You can reach us at ${contact()}.</p>
-<p>Short version: there are no accounts, no emails, no adverts and no analytics or tracking. The game gives your browser an anonymous player ID so it can save your decks and run battles and tournaments.</p>
+<p>Deckade is a free music card game at deckade.app. "We" means the team behind Deckade, the controller of the personal data described here under UK data protection law (UK GDPR and the Data Protection Act 2018). Contact: ${contact()}.</p>
 
 <h2>What we collect</h2>
 <ul>
-<li><strong>Anonymous player ID.</strong> When you open Deckade, your browser is signed in anonymously to our game server. That creates a random ID (for example <code>3f2c…</code>) with no name, email or password attached. A sign-in token is kept in your browser so you stay the same player next time.</li>
-<li><strong>Your decks.</strong> The decade you picked, the ten songs in each deck, an automatic player tag (like "Player 4821") and any deck name you choose.</li>
-<li><strong>Battles and tournaments.</strong> Who played whom, which decks were used, the results, any tournament username you choose (2 to 20 characters), lobby codes, which matches you have watched, and solo tournament runs.</li>
-<li><strong>Technical data.</strong> Like almost every website, the services that deliver Deckade (see below) receive your IP address, browser type and the time of each request, and may keep these in short-term logs for security and to keep the service running.</li>
-<li><strong>Settings stored only in your browser.</strong> Things like reduced motion, autoplay, your streamer mode channel name and songs you have already seen. These stay on your device and are not sent to us. See the <a href="#cookies" data-act="legal" data-doc="cookies">cookie and storage notice</a>.</li>
+<li>An anonymous player ID, created when you open the game. There are no accounts, emails or passwords.</li>
+<li>Your decks, battle and tournament results, and any deck name or tournament username you choose.</li>
+<li>Technical data such as your IP address and browser type, which our service providers log when your browser contacts them.</li>
 </ul>
-<p>Please don't put your real name or other personal details in a deck name or username. Other players can see them.</p>
+<p>We have no analytics, advertising or tracking. Deck names and usernames are visible to other players, so please don't put personal details in them.</p>
 
-<h2>Who can see what</h2>
-<ul>
-<li>Saved decks go into the pool of opponents. A player who battles your deck sees its songs and its player tag or deck name.</li>
-<li>In a private tournament, everyone in that lobby sees your username, your deck and your results.</li>
-<li>Your anonymous player ID is never shown to other players.</li>
-</ul>
+<h2>Why, and our lawful basis</h2>
+<p>We use this data to run the game you choose to play (contract), and to keep it secure and free of abuse (legitimate interests). We don't sell it or use it for marketing.</p>
 
-<h2>Why we use it (lawful basis)</h2>
-<ul>
-<li>To run the game you asked to play: saving decks, matching you with opponents, scoring battles and running tournaments. This is necessary to provide the service you use (contract).</li>
-<li>To keep the game working, secure and fair, for example blocking offensive usernames and stopping abuse. These are our legitimate interests.</li>
-</ul>
-<p>We do not sell your data, use it for advertising, or build profiles of you.</p>
-
-<h2>Services that help run Deckade</h2>
-<table>
-<tr><th>Service</th><th>What it does</th><th>What it receives</th></tr>
-<tr><td>${ext('https://supabase.com/privacy', 'Supabase')}</td><td>Game server and database. Our data is stored in London (eu-west-2).</td><td>Your anonymous player ID, decks, battles, tournament data, IP address and request logs.</td></tr>
-<tr><td>${ext('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', 'GitHub Pages')}</td><td>Hosts the website itself.</td><td>IP address and request details, logged by GitHub for security.</td></tr>
-<tr><td>${ext('https://www.apple.com/legal/privacy/', 'Apple (iTunes)')}</td><td>Song previews and cover art, played straight from Apple's servers. "Listen on Apple Music" links go to Apple.</td><td>Your IP address and which preview or artwork your browser requests.</td></tr>
-<tr><td>${ext('https://www.last.fm/legal/privacy', 'Last.fm')}</td><td>Source of the play counts that decide battles. Our server fetches these, so your browser does not normally contact Last.fm.</td><td>Song titles and artists only, from our server. Nothing about you.</td></tr>
-<tr><td>${ext('https://www.twitch.tv/p/legal/privacy-notice/', 'Twitch')}</td><td>Only if you turn on streamer mode: your browser reads your channel's public chat, anonymously and read-only, to count votes.</td><td>Your IP address and the channel name you entered. Votes are counted in your browser and not stored by us.</td></tr>
-<tr><td>${ext('https://policies.google.com/privacy', 'Google Fonts')} and ${ext('https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net', 'jsDelivr')}</td><td>Deliver the fonts and the code library the page uses.</td><td>Your IP address and browser details, as part of a normal web request.</td></tr>
-</table>
-<p>Some of these companies are based in the United States and may process technical data there under their own safeguards for international transfers.</p>
+<h2>Who receives it</h2>
+<p>Our hosting and database providers; the providers of song previews, artwork and play counts, which your browser or our server contacts to show songs; and, only if you turn on streamer mode, Twitch, which your browser connects to so it can read your channel's public chat. Some of these providers may process data outside the UK, under the safeguards UK law requires.</p>
 
 <h2>How long we keep it</h2>
-<p>Decks and battle results are kept while Deckade is running, because other players battle against saved decks. Tournament lobbies and their usernames are kept so results can be shown, and we may clear out old lobbies and inactive decks from time to time. Server logs are kept for a short time by our providers. Data in your browser stays until you clear it.</p>
+<p>Decks and results are kept while Deckade runs, because other players battle saved decks. We may delete old or inactive data at any time. Provider logs are kept for a short period.</p>
 
 <h2>Your rights</h2>
-<p>You can ask to see a copy of your data, correct it, delete it, restrict or object to how we use it, or receive it in a portable format. Because there are no accounts, we can only find your data using your anonymous player ID, so please include it in your request.</p>
-<p>Your player ID in this browser: <code id="myPid">${esc(myPlayerId() || 'not created yet (open a battle or tournament first)')}</code></p>
-<p>Contact: ${contact()}</p>
-<p>If you are unhappy with how we handle your data, you can complain to the ${ext('https://ico.org.uk/make-a-complaint/', "Information Commissioner's Office (ICO)")}. We'd appreciate the chance to sort it out first.</p>
+<p>You can ask to access, correct, delete, restrict or move your data, or object to how we use it. Email ${contact()} with your player ID, which is how we find your data: <code id="myPid">${esc(myPlayerId() || 'not created yet')}</code>. You can also complain to the ${ext('https://ico.org.uk/make-a-complaint/', "Information Commissioner's Office")}.</p>
 
 <h2>Children</h2>
-<p>Deckade is meant for people aged 13 and over. We don't knowingly collect anything beyond the anonymous data above, and usernames are filtered for offensive words. If you think a child has shared personal details in a username or deck name, contact us and we'll remove it.</p>
+<p>Deckade is meant for people aged 13 and over.</p>
 
 <h2>Changes</h2>
-<p>If we change how Deckade uses data, we'll update this page and the date at the top.</p>` },
+<p>We'll update this page and its date if anything changes.</p>` },
 
   terms: { title: 'Terms of use', body: () => `
-<p>These terms apply when you play Deckade at deckade.app. "We" means the team behind Deckade, who you can reach at ${contact()}. By playing, you agree to them. If you don't agree, please don't use the game.</p>
-
-<h2>The game</h2>
+<p>These terms apply when you play Deckade at deckade.app. "We" means the team behind Deckade. By playing, you agree to them.</p>
 <ul>
-<li>Deckade is free to play and is provided for fun. There are no prizes, purchases or accounts.</li>
-<li>You pick one song per year to build a deck, then battle other saved decks. Each round is won by the song with more plays.</li>
-<li>Play counts are based on ${ext('https://www.last.fm', 'Last.fm')} and change over time. They may be incomplete or differ from other services, and a song's count can differ between versions of the same track. Results are final once a battle has been scored.</li>
-<li>We may change, pause or stop the game, or any part of it, at any time.</li>
+<li>Deckade is free and provided "as is", for fun. We may change or stop it at any time, and don't guarantee it will always be available or that saved decks and results will be kept.</li>
+<li>Play counts are based on Last.fm, change over time and may be inaccurate. Battle results are final.</li>
+<li>Don't use offensive or misleading names, cheat, use bots or interfere with the game or other players. We may remove names, decks or lobbies, or block players.</li>
+<li>In streamer mode you are responsible for your stream, your chat and following Twitch's rules.</li>
+<li>Music, artwork and play-count data belong to their owners. Deckade isn't affiliated with any artist, label or data provider. The Deckade name, logo and design are ours.</li>
+<li>To the extent the law allows, our liability to you is limited to £50 and we aren't liable for losses we couldn't reasonably foresee. Nothing here limits liability that can't legally be limited or affects your statutory rights.</li>
+<li>We may update these terms; continuing to play means you accept the latest version. They are governed by the law of England and Wales.</li>
 </ul>
-
-<h2>Usernames, deck names and fair play</h2>
-<ul>
-<li>Choose names that are not offensive, hateful, sexual, impersonate someone else, or include anyone's personal details. We filter names automatically and may remove or change any name, deck or lobby, or block a player, without notice.</li>
-<li>Don't cheat, use bots or scripts against the game, overload the server, try to access data that isn't yours, or interfere with other players.</li>
-<li>Private lobby codes and invite links are for the people you share them with. The host can remove players from their lobby.</li>
-</ul>
-
-<h2>Streamer mode</h2>
-<p>Streamer mode reads your Twitch channel's public chat to count votes. You are responsible for your stream and your chat, and for following ${ext('https://www.twitch.tv/p/legal/terms-of-service/', "Twitch's terms")} and community guidelines, including any rules about playing music previews on stream.</p>
-
-<h2>Music, artwork and trademarks</h2>
-<ul>
-<li>Song previews and cover art are provided by Apple (iTunes) and belong to their artists, labels and rights holders. They are shown only as short previews so you can recognise each song. Use the Apple Music links to hear full tracks.</li>
-<li>Play counts are provided by Last.fm. Song lists draw on public Billboard chart history.</li>
-<li>Deckade is not affiliated with or endorsed by Apple, Last.fm, Twitch, Billboard or any artist or label.</li>
-<li>The Deckade name, logo, design and code belong to us. Please don't copy them without permission.</li>
-</ul>
-
-<h2>No guarantees</h2>
-<p>The game is provided "as is". We try to keep it running and accurate, but we don't promise that it will always be available, free of errors, or that saved decks and results will be kept forever.</p>
-
-<h2>Our responsibility to you</h2>
-<p>As Deckade is free, our total liability to you for anything to do with the game is limited to £50, as far as the law allows. We are not responsible for losses we could not reasonably foresee, or for services run by others (such as Apple, Last.fm, Twitch, Supabase or GitHub). Nothing in these terms limits liability for death or personal injury caused by negligence, for fraud, or for anything else that cannot be limited under the law, and nothing affects your legal rights as a consumer.</p>
-
-<h2>Privacy</h2>
-<p>How we use information is explained in the <a href="#privacy" data-act="legal" data-doc="privacy">privacy policy</a> and the <a href="#cookies" data-act="legal" data-doc="cookies">cookie and storage notice</a>.</p>
-
-<h2>Changes and law</h2>
-<p>We may update these terms. The date at the top shows the latest version, and continuing to play means you accept it. These terms are governed by the law of England and Wales. If you live elsewhere in the UK, you can also bring a claim in your local courts.</p>
-<p>Questions: ${contact()}</p>` },
+<p>See also the <a href="#privacy" data-act="legal" data-doc="privacy">privacy policy</a>. Questions: ${contact()}.</p>` },
 
   cookies: { title: 'Cookies and storage', body: () => `
-<p>Deckade does not set any cookies. It has no adverts, analytics or tracking.</p>
-<p>The game does save a few things in your browser's local storage, which works like a cookie but is never sent with web requests. Everything here is needed to make features you use work, so UK law (PECR) does not require a consent banner for it. Nothing in this list is used to track you.</p>
-
-<h2>What's stored in your browser</h2>
-<table>
-<tr><th>Item</th><th>Why</th></tr>
-<tr><td><code>sb-${SB_REF}-auth-token</code></td><td>Your anonymous sign-in to the game server, so your decks and tournaments stay yours. Set by Supabase.</td></tr>
-<tr><td><code>decks</code>, <code>playerName</code></td><td>Copies of your saved decks and your player tag, so you can pick them again.</td></tr>
-<tr><td><code>seen</code>, <code>recentOpp</code></td><td>Songs you've already been dealt and recent opponents, so you get fresh ones.</td></tr>
-<tr><td><code>tourName</code>, <code>tourRun</code>, <code>tourStats</code></td><td>Your tournament username, your current solo run and your stats.</td></tr>
-<tr><td><code>streamer</code></td><td>Streamer mode settings: on or off, your Twitch channel name and the voting time.</td></tr>
-<tr><td><code>reduceMotion</code>, <code>autoplay</code></td><td>Your display and playback settings.</td></tr>
-<tr><td><code>c:…</code>, <code>nopv</code></td><td>A temporary cache of song previews, artwork and play counts, and songs without a preview, so pages load faster and use less data.</td></tr>
-<tr><td><code>lfmKey</code>, <code>chk</code></td><td>Developer tools only (a Last.fm key and library-check progress). Not set during normal play.</td></tr>
-</table>
-<p>Other sites that supply parts of the page (Apple for previews and artwork, Google Fonts, jsDelivr and, in streamer mode, Twitch) receive normal web requests from your browser. Deckade does not ask them to set cookies, but they handle requests under their own policies, listed in the <a href="#privacy" data-act="legal" data-doc="privacy">privacy policy</a>.</p>
-
-<h2>Removing it</h2>
-<p>You can clear Deckade's data with your browser's "clear site data" setting, or with the button below. This removes your saved decks and settings from this browser and gives you a new anonymous player ID next time. Decks already saved on the server stay in the opponent pool unless you ask us to delete them (see the privacy policy).</p>
+<p>Deckade sets no cookies and uses no analytics or tracking.</p>
+<p>It saves a few things in your browser's local storage that the game needs to work: your anonymous sign-in, copies of your decks, tournament details, settings (such as reduced motion, autoplay and streamer mode) and a temporary cache of songs. These are strictly necessary for features you use, so no consent banner is needed.</p>
+<p>You can remove them with your browser's "clear site data" setting or the button below. This also gives you a new anonymous player ID.</p>
 <div class="actions"><button class="btn sec" data-act="forget">Clear Deckade data in this browser</button></div>` }
 };
 function legal(doc, dir = 'fwd') {
@@ -17580,8 +17505,7 @@ function legal(doc, dir = 'fwd') {
   <h1>${d.title}</h1>
   <p class="upd">Last updated ${LEGAL_UPDATED}</p>
   ${d.body()}
-  <p class="note">Written in plain English to explain how Deckade works. If anything here is unclear, get in touch: ${contact()}</p>
-  <div class="actions"><a class="btn pri" href="#" data-act="home">Back to the game</a></div>
+    <div class="actions"><a class="btn pri" href="#" data-act="home">Back to the game</a></div>
 </article>`, { dir });
   document.title = `${d.title} · Deckade`;
 }
