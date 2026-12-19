@@ -15908,6 +15908,13 @@ function resolve(s) {
   if (hit) return Promise.resolve({ ...s, ...hit });
   if (inflight.has(s.id)) return inflight.get(s.id);
   const p = (async () => {
+    // Apple id known: look it up by id (the same call the draft uses). The free-text search is only a fallback,
+    // because it fails on some phones (that is why the home page cards were missing on mobile).
+    if (+ITUNES_IDS.get(s.id)) {
+      await itunesLookup([s]);
+      const got = cache.get('m:' + s.id);
+      if (got) { inflight.delete(s.id); return { ...s, ...got }; }
+    }
     const it = await fromItunes(s);
     const m = it && !it.miss && it.preview_url ? it : null;
     if (m) cache.set('m:' + s.id, m, 24 * 30);
@@ -16328,7 +16335,8 @@ async function home(dir = 'back') {
     <div class="step" data-reveal style="--i:1"><span class="k">2</span><h3>Pick the biggest hit</h3><p class="muted">From each year, keep the song you think has the most plays. Your ten picks make your deck.</p></div>
     <div class="step" data-reveal style="--i:2"><span class="k">3</span><h3>Battle a saved deck</h3><p class="muted">You face a random deck from the same decade. More plays wins the year; most years wins the match.</p></div>
   </div>`, { dir });
-  Promise.all(sample.map(resolve)).then(ms => {               // cards appear once their real artwork is in
+  // all three sleeves in one Apple lookup, then resolve() reads them from the cache; cards appear once their real artwork is in
+  itunesLookup(sample).catch(() => {}).then(() => Promise.all(sample.map(resolve))).then(ms => {
     const fan = $('#heroFan'); if (!fan) return;
     fan.innerHTML = ms.filter(m => m.artwork_url).map((s, i) => card(s, '<b>? plays</b>', ` style="--i:${i}"`)).join('');
   });
