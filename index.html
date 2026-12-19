@@ -16606,11 +16606,12 @@ async function battle() {
     <button class="btn sec" id="autoBtn" data-act="auto">Auto-play rounds</button>
     <button class="btn sec" data-act="skip">Skip to result</button>
   </div>
-  <p class="small muted" style="text-align:center;margin-top:18px">${byRank() ? 'Each round goes to the song ranked higher among the ten it was picked from. Same rank is a drawn round. ' : ''}${esc(statCredit())}</p>`, { then: drawRound });
+  <p class="small muted" style="text-align:center;margin-top:18px">${sameHand() ? 'Your opponent picked from the same ten songs you heard each year. Most plays takes the round. ' : byRank() ? 'Each round goes to the song ranked higher among the ten it was picked from. Same rank is a drawn round. ' : ''}${esc(statCredit())}</p>`, { then: drawRound });
 }
 
 /* Fair rounds (server battle_mode 'hand_rank'): a round goes to the pick ranked higher among the ten it was picked from. */
 const byRank = () => S.battle?.rounds?.some(r => r.rule === 'hand_rank');
+const sameHand = () => S.battle?.rounds?.some(r => r.rule === 'same_hand');
 const rankTxt = s => !s?.rank ? '' : s.rank === 1 ? `best of its ${s.of || 10}` : `#${s.rank} of ${s.of || 10} in its hand`;
 const playsBox = id => `<div class="plays" id="${id}"><span class="num">&nbsp;</span><small>${esc(statLabel())}</small><i class="race"><b></b></i></div>`;
 /* Usernames only exist in tournament mode; standard battles are you against an anonymous deck. */
@@ -16685,7 +16686,7 @@ async function revealRound() {
   if (S.round !== round || !$('#vs')) return;
   $('#vs').classList.remove('drum');
   const rr = S.battle.rounds[round];
-  if (rr.rule === 'hand_rank') [['#pMe', rr.you], ['#pThem', rr.them]].forEach(([id, s]) => { const el = $(id + ' small'); if (el) el.textContent = `${statLabel()} · ${rankTxt(s)}`; });
+  if (rr.rule === 'hand_rank' || rr.rule === 'same_hand') [['#pMe', rr.you], ['#pThem', rr.them]].forEach(([id, s]) => { const el = $(id + ' small'); if (el) el.textContent = `${statLabel()} · ${rankTxt(s)}`; });
   if (r.w !== 'd') {
     $(r.w === 'w' ? '#meSide' : '#themSide').classList.add('win');
     $(r.w === 'w' ? '#themSide' : '#meSide').classList.add('lost');
@@ -16700,7 +16701,7 @@ async function revealRound() {
   const [m, t] = tally();
   $('#sMe').textContent = m; $('#sThem').textContent = t;
   dots(round);
-  announce(`${r.year}: ${fmt(r.a)} ${statLabel()} against ${fmt(r.b)}.${rr.rule === 'hand_rank' ? ` Yours was ${rankTxt(rr.you)}, theirs ${rankTxt(rr.them)}.` : ''} ${r.w === 'w' ? 'You take the round.' : r.w === 'l' ? 'They take the round.' : 'Drawn round.'} ${m} to ${t}.`);
+  announce(`${r.year}: ${fmt(r.a)} ${statLabel()} against ${fmt(r.b)}.${rr.rule === 'hand_rank' || rr.rule === 'same_hand' ? ` Yours was ${rankTxt(rr.you)}, theirs ${rankTxt(rr.them)}.` : ''} ${r.w === 'w' ? 'You take the round.' : r.w === 'l' ? 'They take the round.' : 'Drawn round.'} ${m} to ${t}.`);
   const last = round === S.battle.rounds.length - 1;
   go.textContent = last ? 'See result' : 'Next round'; go.dataset.act = last ? 'result' : 'nextround'; go.disabled = false;
   if (S.auto) autoTimer = setTimeout(() => last ? result() : nextRound().then(() => { autoTimer = setTimeout(revealRound, ms(700)); }), ms(1500));
