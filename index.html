@@ -493,6 +493,11 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
 .tchip:hover{background:var(--c,var(--ink));color:#14110F}
 .tchip:active{transform:scale(.95)}
 .tchip.on{background:var(--ink);color:var(--ground);box-shadow:none}
+.tchip.tdec.on{background:var(--c,var(--ink));color:#14110F}
+.tchip.size,.tchip.secs{min-width:64px}
+.tset{display:grid;gap:8px;width:100%}
+.tlbl{font-size:14px;font-weight:700}.tlbl .muted{font-weight:400}
+#tourCreate{margin-top:4px}
 .tjoin{display:flex;gap:8px;flex-wrap:wrap;width:100%}
 .tjoin input{font:700 20px/1 var(--font-mono);letter-spacing:.2em;text-transform:uppercase;padding:0 14px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface-sunken);color:var(--ink);flex:1 1 170px;max-width:240px}
 .tjoin input:focus{outline:2px solid var(--brand);outline-offset:1px}
@@ -17115,7 +17120,7 @@ let LOBBY = window.DECKADE_LOBBY || LocalLobby;   // Live.start() swaps in the s
    ====================================================================== */
 const Tour = {
   run: store.get('tourRun', null),     // solo run in progress (survives a refresh)
-  size: 8, secs: 60, pending: null, lobbyId: null, unsub: null, seenSeats: new Set(), clock: null, waitTimer: 0,
+  size: 8, secs: 60, decade: null, pending: null, lobbyId: null, unsub: null, seenSeats: new Set(), clock: null, waitTimer: 0,
   stats() { return store.get('tourStats', { runs: 0, titles: 0, finals: 0 }); },
   bump(k) { const s = this.stats(); s[k] = (s[k] || 0) + 1; store.set('tourStats', s); },
   saveRun() { store.set('tourRun', this.run); },
@@ -17151,9 +17156,13 @@ const Tour = {
         <label class="tname" for="tourName"><b>Your username</b><span class="small muted">Other players see this in the lobby and bracket.</span>
           <input id="tourName" maxlength="20" autocomplete="nickname" spellcheck="false" value="${esc(store.get('tourName', ''))}" placeholder="e.g. VinylQueen"></label>
         <h3 class="tsub">Create a lobby</h3>
-        <div class="tchips" role="radiogroup" aria-label="Lobby size">${LOBBY_SIZES.map(n => `<button class="tchip size${n === this.size ? ' on' : ''}" data-act="tour-size" data-n="${n}" role="radio" aria-checked="${n === this.size}">Up to ${n} players</button>`).join('')}</div>
-        <div class="tchips" role="radiogroup" aria-label="Pick timer">${PICK_SECS.map(n => `<button class="tchip secs${n === this.secs ? ' on' : ''}" data-act="tour-secs" data-n="${n}" role="radio" aria-checked="${n === this.secs}">${n}s a year</button>`).join('')}</div>
-        <div class="tchips">${chips('tour-create')}</div>
+        <div class="tset"><span class="tlbl" id="lblSize">Number of players <span class="muted">· the most who can join</span></span>
+          <div class="tchips" role="radiogroup" aria-labelledby="lblSize">${LOBBY_SIZES.map(n => `<button class="tchip size${n === this.size ? ' on' : ''}" data-act="tour-size" data-n="${n}" role="radio" aria-checked="${n === this.size}">${n}</button>`).join('')}</div></div>
+        <div class="tset"><span class="tlbl" id="lblSecs">Time limit per year <span class="muted">· to pick, once all ten songs are out</span></span>
+          <div class="tchips" role="radiogroup" aria-labelledby="lblSecs">${PICK_SECS.map(n => `<button class="tchip secs${n === this.secs ? ' on' : ''}" data-act="tour-secs" data-n="${n}" role="radio" aria-checked="${n === this.secs}">${n} sec</button>`).join('')}</div></div>
+        <div class="tset"><span class="tlbl" id="lblDec">Decade</span>
+          <div class="tchips" role="radiogroup" aria-labelledby="lblDec">${DECADES.map(d => `<button class="tchip tdec${d === this.decade ? ' on' : ''}" data-act="tour-dec" data-d="${d}" role="radio" aria-checked="${d === this.decade}" style="--c:var(--d${d})">${decadeLabel(d)}</button>`).join('')}</div></div>
+        <button class="btn pri" id="tourCreate" data-act="tour-create" ${this.decade ? '' : 'disabled'}>${this.createLabel()}</button>
         <h3 class="tsub">Join with a code</h3>
         <form class="tjoin" id="tourJoin"><input id="tourCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QX2M" aria-label="Lobby code"><button class="btn sec" type="submit">Join</button></form>
         <p class="small terr" id="tourMsg" role="alert"></p>
@@ -17162,6 +17171,8 @@ const Tour = {
     </div>`, { dir });
   },
   msg(t) { const m = $('#tourMsg'); if (m) m.textContent = t; },
+  createLabel() { return this.decade ? `Create ${decadeLabel(this.decade)} lobby` : "Choose a decade first"; },
+  pickChip(cls, el) { $$('.tchip.' + cls).forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); const c = $('#tourCreate'); if (c) { c.textContent = this.createLabel(); c.disabled = !this.decade; } },
   username() {   // username is required to create or join a private lobby
     const el = $('#tourName'), v = cleanName(el?.value), err = nameError(v);
     if (err) { this.msg(err); el?.focus(); el?.classList.add('bad'); return null; }
@@ -17520,9 +17531,10 @@ const Tour = {
     try {
       if (a === 'tour-hub') this.hub('back');
       else if (a === 'tour-solo') this.decks(+el.dataset.d, 'solo');
-      else if (a === 'tour-create') { el.disabled = true; await this.create(+el.dataset.d); el.disabled = false; }
-      else if (a === 'tour-size') { this.size = +el.dataset.n; $$('.tchip.size').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
-      else if (a === 'tour-secs') { this.secs = +el.dataset.n; $$('.tchip.secs').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+      else if (a === 'tour-create') { if (!this.decade) return this.msg('Choose a decade first.'); el.disabled = true; await this.create(this.decade); el.disabled = false; }
+      else if (a === 'tour-size') { this.size = +el.dataset.n; this.pickChip('size', el); }
+      else if (a === 'tour-secs') { this.secs = +el.dataset.n; this.pickChip('secs', el); }
+      else if (a === 'tour-dec') { this.decade = +el.dataset.d; this.pickChip("tdec", el); this.msg(''); }
       else if (a === 'tour-draftgo') this.draftGo(LOBBY.peek(this.lobbyId));
       else if (a === 'tour-closedraft') { el.disabled = true; await LOBBY.draftClose(this.lobbyId, true); }
       else if (a === 'tour-deck') this.chosen(el.dataset.id);
