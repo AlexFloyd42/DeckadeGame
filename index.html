@@ -576,6 +576,15 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
 .tbadge{text-align:center;font:700 13px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
 .tres{max-width:36em;margin:10px auto 0;text-align:center}
 @media (max-width:760px){.topnav .link{padding:0 8px;font-size:14px}.mydeck{grid-template-columns:repeat(5,minmax(0,1fr))}.tpanel{padding:18px}}
+/* lobby draft: pick clock (fixed, so it stays in view on every screen size) + waiting room */
+.lclock{position:fixed;z-index:40;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;padding:8px 16px 8px 8px;border-radius:99px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--line),0 12px 30px rgba(0,0,0,.45)}
+.lclock[hidden]{display:none}
+.lclock .vclock{width:56px;height:56px;font-size:22px}
+.lclock b{font-size:15px}
+.stage.nopick .pickhead h2{color:var(--brand)}
+.seat .tick{margin-left:auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--side-b);color:#14110F;flex:none}
+.seat.ready{box-shadow:inset 0 0 0 1px var(--side-b)}
+.seat.me.ready{box-shadow:inset 0 0 0 2px var(--brand)}
 /* === /TOURNAMENT ======================================================== */
 .savedeck{margin:22px auto 0;max-width:460px;display:grid;gap:8px;text-align:center}.savedeck .actions{justify-content:center;flex-wrap:nowrap;margin:0}.savedeck input{font:inherit;font-size:16px;padding:10px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface-raised);color:var(--ink);flex:1 1 auto;min-width:0}
 
@@ -15938,7 +15947,7 @@ async function createTournamentApi(db) {
   if (!me) { const { data: anon, error } = await db.auth.signInAnonymously(); if (error) throw new Error(error.message); me = anon.user.id; }
   const cache = new Map(), subs = new Map();
   const call = async (fn, args) => { const { data, error } = await db.rpc(fn, args); if (error) throw new Error(error.message); return data; };
-  const shape = x => x && ({ ...x, watched: new Set(x.watched || []), bracket: x.bracket || [], players: x.players || [] });
+  const shape = x => x && ({ ...x, watched: new Set(x.watched || []), bracket: x.bracket || [], players: x.players || [], skew: x.now ? x.now - Date.now() : 0 });
   const refresh = async id => {
     const x = shape(await call('get_tournament', { p_id: id }));
     if (!x) {
@@ -15975,21 +15984,24 @@ async function createTournamentApi(db) {
       if (info.member) await refresh(info.id);
       return info;
     },
-    async create({ decade, max, deck, name }) {
-      if (!isUuid(deck.id)) throw new Error('This deck was made before the game went online. Draft a new deck to play in lobbies.');
-      const { id } = await call('create_tournament', { p_decade: decade, p_max: max, p_deck: deck.id, p_name: name });
+    async create({ decade, max, name, secs }) {
+      const { id } = await call('create_lobby', { p_decade: decade, p_max: max, p_name: name, p_secs: secs });
       await refresh(id); return id;
     },
-    async join(code, deck, name) {
-      if (!isUuid(deck.id)) throw new Error('This deck was made before the game went online. Draft a new deck to play in lobbies.');
-      const id = await call('join_tournament', { p_code: code, p_deck: deck.id, p_name: name });
+    async join(code, name) {
+      const id = await call('join_lobby', { p_code: code, p_name: name });
       await refresh(id); return id;
     },
     async leave(id) { await call('leave_tournament', { p_id: id }); cache.delete(id); },
     async kick(id, playerId) { await call('kick_player', { p_id: id, p_player: playerId }); await refresh(id); },
-    async start(id) { await call('start_tournament', { p_id: id }); await refresh(id); },
+    async start(id, hands) { await call('start_lobby', { p_id: id, p_hands: hands }); await refresh(id); },
     async advance(id) { await call('advance_tournament', { p_id: id }); await refresh(id); },
     async fill() {},
+    /* lobby draft: the clock for a year starts on the server when it's first opened */
+    draftOpen: (id, year) => call('draft_open', { p_id: id, p_year: year }),            // -> { left_ms, song }
+    draftPick: (id, year, song) => call('draft_pick', { p_id: id, p_year: year, p_song: song }),   // -> { ok, ms } | { ok: false, reason }
+    async draftClose(id, force = false) { const st = await call('draft_close', { p_id: id, p_force: force }); if (st !== 'drafting') await refresh(id); return st; },
+    refresh,
     async markWatched(id, matchId) { const x = cache.get(id); if (x) x.watched.add(matchId); await call('mark_watched', { p_match: matchId }); },
     async matchBattle(id, matchId) {
       const b = await call('get_match_battle', { p_match: matchId });
@@ -16021,13 +16033,11 @@ const Live = {
   async rpc(fn, args) { const { data, error } = await this.db.rpc(fn, args); if (error) throw new Error(error.message); return data; },
   /* adds snippet, artwork and Apple Music link (found in the browser) to a server battle */
   async dress(b) {
-    const all = b.rounds.flatMap(r => [r.you, r.them]).map(x => songOf(x.id) || { id: x.id, title: x.title, artist: x.artist, year: +String(x.id).split('-')[0] });
+    const sides = b.rounds.flatMap(r => [r.you, r.them]).filter(x => x.id);     // "No pick made" sides have no song
+    const all = sides.map(x => songOf(x.id) || { id: x.id, title: x.title, artist: x.artist, year: +String(x.id).split('-')[0] });
     await itunesLookup(all);
     const metas = await pool(all, 6, resolve);
-    b.rounds.forEach((r, i) => {
-      for (const [side, m] of [[r.you, metas[2 * i]], [r.them, metas[2 * i + 1]]])
-        Object.assign(side, { artwork_url: m.artwork_url || side.artwork_url, preview_url: m.preview_url, external_url: m.external_url || side.external_url });
-    });
+    sides.forEach((side, i) => { const m = metas[i]; Object.assign(side, { artwork_url: m.artwork_url || side.artwork_url, preview_url: m.preview_url, external_url: m.external_url || side.external_url }); });
     statSource = 'lastfm'; S.lfmError = false; b.stat_source = 'lastfm';
     return b;
   }
@@ -16209,7 +16219,7 @@ const decadeLabel = d => d + 's';
 
 /* ================= STATE ================= */
 const S = { decade: null, years: [], yi: 0, songs: [], shown: 0, picks: {}, editing: false, busy: false,
-  autoplay: store.get('autoplay', true), playerName: store.get('playerName', ''), deckId: null, battle: null, round: 0, results: [], auto: false, lastDeck: null };
+  autoplay: store.get('autoplay', true), playerName: store.get('playerName', ''), deckId: null, battle: null, round: 0, results: [], auto: false, lastDeck: null, lobby: null };
 const songById = id => S.songs.find(s => s.id === id) || Object.values(S.picks).find(s => s.id === id) || S.battle?.rounds.flatMap(r => [r.you, r.them]).find(s => s.id === id);
 let dwellTimer = 0, autoTimer = 0, autoplayTimer = 0;
 const clearTimers = () => { clearTimeout(dwellTimer); clearTimeout(autoTimer); clearTimeout(autoplayTimer); };
@@ -16315,15 +16325,15 @@ async function openYear(i, dir) {
   const digits = [...String(year)].map((c, k) => `<span class="dg${prevYear && prevYear[k] !== c ? ' roll' : ''}" style="--k:${k}">${c}</span>`).join('');
   show(`
   <div class="bar">
-    <button class="link" data-act="home">All decades</button>
+    ${S.lobby ? `<button class="link" data-act="tour-hub">Tournaments</button><span class="small muted">Lobby ${esc(S.lobby.code)} draft</span>` : '<button class="link" data-act="home">All decades</button>'}
     <div class="years" role="group" aria-label="Years">${pills}</div>
   </div>
   <div class="draft-head">
     <h1 class="bigyear" data-y="${year}" aria-label="${year}">${digits}</h1>
-    <label class="toggle"><input type="checkbox" id="autoplay" ${S.autoplay ? 'checked' : ''}> Play each snippet as it arrives</label>
+    ${S.lobby ? '' : `<label class="toggle"><input type="checkbox" id="autoplay" ${S.autoplay ? 'checked' : ''}> Play each snippet as it arrives</label>`}
   </div>
   <div id="stageBox"></div>
-  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: reveal });
+  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: () => { if (S.lobby?.opened.has(year)) S.shown = S.songs.length; reveal(); } });   // lobby: clock already running for this year, straight to the ten
 }
 
 async function reveal() {
@@ -16364,6 +16374,7 @@ async function reveal() {
     const list = $('.list'); if (list) list.hidden = true;
     Player.sync();
     fitGrid(true);
+    if (S.lobby && !picked) Tour.clockStart(y);   /* TOURNAMENT hook: the lobby pick timer starts once all ten are out */
     if (voting) { Vote.paint(); Vote.tick(); announce(`Chat vote open for ${STREAM.secs} seconds. Type 1 to ${S.songs.length}.`); }
     return;
   }
@@ -16377,8 +16388,9 @@ async function reveal() {
       <p class="count">Song ${S.shown} of ${SONGS_PER_YEAR}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></p>
       <div class="song-t">${words(s.title)}</div>
       <div class="song-a">${esc(s.artist)}</div>
-      <div class="actions">${playBtn(s, true)}<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button></div>
+      <div class="actions">${playBtn(s, true)}${S.lobby ? '' : `<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button>`}</div>
       ${s.external_url ? `<a class="link small" href="${esc(s.external_url)}" target="_blank" rel="noopener">Listen on ${esc(s.external_label || 'Apple Music')}</a>` : '<span class="small" style="color:var(--ink-muted)">No preview found for this one</span>'}
+      ${S.lobby ? '<p class="chatnote">Picking opens once all ten are out, and so does your pick timer. Each song moves on 10 seconds after its snippet ends.</p>' : ''}
       ${streaming() ? `<p class="chatnote">Chat votes once all ten are out. This is number <b>${S.shown}</b>.</p>` : ''}
       <div class="actions"><button class="btn sec next wait" style="--dwell:${ms(DWELL_MS)}ms" id="nextBtn" data-act="next" disabled><span class="fill"></span><span style="position:relative">${S.shown === SONGS_PER_YEAR ? 'See all ten' : 'Next song'}</span></button>${S.shown < SONGS_PER_YEAR ? '<button class="btn sec" data-act="seeall">See all ten</button>' : ''}<span class="swipe-hint">or swipe left</span></div>
     </div>
@@ -16387,7 +16399,8 @@ async function reveal() {
   requestAnimationFrame(() => requestAnimationFrame(() => box.firstElementChild?.classList.add('in')));
   renderRows(s.id);
   dwellTimer = setTimeout(() => { const b = $('#nextBtn'); if (b) b.disabled = false; }, ms(DWELL_MS));
-  if (S.autoplay) autoplayTimer = setTimeout(() => { if ($('.stage')?.dataset.song === s.id) Player.play(s); }, ms(900));
+  if (S.lobby) autoplayTimer = setTimeout(() => Tour.listen(s), ms(900));   /* TOURNAMENT hook: lobby songs play, then move on by themselves */
+  else if (S.autoplay) autoplayTimer = setTimeout(() => { if ($('.stage')?.dataset.song === s.id) Player.play(s); }, ms(900));
 }
 
 function renderRows(newest) {
@@ -16398,7 +16411,7 @@ function renderRows(newest) {
       ${cover(s)}
       <div class="tx"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div>
       ${playBtn(s)}
-      <button class="pk" data-act="pick" data-id="${esc(s.id)}">${picked && picked.id === s.id ? 'Picked' : 'Pick'}</button>
+      ${S.lobby ? '' : `<button class="pk" data-act="pick" data-id="${esc(s.id)}">${picked && picked.id === s.id ? 'Picked' : 'Pick'}</button>`}
     </div>`).join('') || '<p class="muted small">Songs you have heard will collect here so you can compare them and pick the one with the most plays.</p>';
   Player.sync();
 }
@@ -16419,11 +16432,13 @@ function fly(from, to) {
 }
 async function pickSong(id, el, how = {}) {
   const s = S.songs.find(x => x.id === id); if (!s || S.busy) return;
+  if (S.lobby && Tour.clock?.year !== S.years[S.yi]) return;     // lobby: picks only count once the year's clock is running
   if (Vote.active && !how.chat) return;      // chat is choosing this one
   S.busy = true; Vote.stop();
   $$('#stageBox button, #rows button').forEach(b => b.disabled = true);   // no more Next / Pick until the next year opens
   S.picks[S.years[S.yi]] = s;
   Player.stop(); clearTimers();
+  const sent = S.lobby ? Tour.clockPick(S.years[S.yi], s) : null;   /* TOURNAMENT hook: lobby pick is timed on the server */
   buzz(12);
   const from = el?.closest('.row, .tile')?.querySelector('.cover') || $('.stage .sleeve .cover');
   const pill = $(`.ypill[data-i="${S.yi}"]`);
@@ -16433,6 +16448,7 @@ async function pickSong(id, el, how = {}) {
     pill.classList.add('done', 'got');
     await wait(ms(260));
   }
+  if (sent && !(await sent)) return;     // too late: Tour shows "No pick made" instead
   pickReveal(s, how.chat);
 }
 
@@ -16494,7 +16510,7 @@ async function pickReveal(s, byChat) {
   if (!box.isConnected || S.songs !== list) return;
   if (!box.querySelector('.pickgrid')) { S.shown = list.length; await reveal(); if (!box.isConnected) return; }
   else if (scrollY > 0) scrollTo({ top: 0, behavior: still() ? 'instant' : 'smooth' });   // picked early: bring up the all-ten grid
-  const goLabel = last ? (S.tourNext ? 'Use this deck' : 'Battle with this deck') : 'Next year';
+  const goLabel = last ? (S.lobby ? 'Finish your draft' : S.tourNext ? 'Use this deck' : 'Battle with this deck') : 'Next year';
   const mine = list.findIndex(x => x.id === s.id), who = byChat ? 'Chat' : 'You';
   const st0 = handStats(list, s.id);
   box.querySelector('.pickhead').innerHTML = `<div><h2 id="rvHead">Counting the plays…</h2><p id="rvSub">${who} picked ${esc(s.title)}.</p></div>
@@ -16545,6 +16561,7 @@ async function pickReveal(s, byChat) {
   }
 }
 function advance() {
+  if (S.lobby && S.years.every(y => S.picks[y])) return Tour.draftFinished();   /* TOURNAMENT hook */
   if (S.years.every(y => S.picks[y])) return saveAndBattle();
   const nxt = S.years.findIndex((y, k) => k > S.yi && !S.picks[y]);
   openYear(nxt >= 0 ? nxt : S.years.findIndex(y => !S.picks[y]));
@@ -16606,12 +16623,13 @@ async function battle() {
     <button class="btn sec" id="autoBtn" data-act="auto">Auto-play rounds</button>
     <button class="btn sec" data-act="skip">Skip to result</button>
   </div>
-  <p class="small muted" style="text-align:center;margin-top:18px">${sameHand() ? 'Your opponent picked from the same ten songs you heard each year. Most plays takes the round. ' : byRank() ? 'Each round goes to the song ranked higher among the ten it was picked from. Same rank is a drawn round. ' : ''}${esc(statCredit())}</p>`, { then: drawRound });
+  <p class="small muted" style="text-align:center;margin-top:18px">${lobbyRule() ? 'You both drafted from the same ten songs each year. Most plays takes the round, and a year with no pick made loses it. ' : sameHand() ? 'Your opponent picked from the same ten songs you heard each year. Most plays takes the round. ' : byRank() ? 'Each round goes to the song ranked higher among the ten it was picked from. Same rank is a drawn round. ' : ''}${esc(statCredit())}</p>`, { then: drawRound });
 }
 
 /* Fair rounds (server battle_mode 'hand_rank'): a round goes to the pick ranked higher among the ten it was picked from. */
 const byRank = () => S.battle?.rounds?.some(r => r.rule === 'hand_rank');
 const sameHand = () => S.battle?.rounds?.some(r => r.rule === 'same_hand');
+const lobbyRule = () => S.battle?.rounds?.some(r => r.rule === 'lobby');
 const rankTxt = s => !s?.rank ? '' : s.rank === 1 ? `best of its ${s.of || 10}` : `#${s.rank} of ${s.of || 10} in its hand`;
 const playsBox = id => `<div class="plays" id="${id}"><span class="num">&nbsp;</span><small>${esc(statLabel())}</small><i class="race"><b></b></i></div>`;
 /* Usernames only exist in tournament mode; standard battles are you against an anonymous deck. */
@@ -16619,7 +16637,7 @@ const oppLabel = () => S.battle?.tour ? S.battle.opponent : 'Opponent';
 const deckLabel = d => d?.name || `Untitled ${decadeLabel(d.decade)} deck`;
 
 function drawRound() {
-  const i = S.round, rd = S.battle.rounds[i], me = { ...rd.you, ...S.picks[rd.year] }, them = { ...rd.them, year: rd.year };
+  const i = S.round, rd = S.battle.rounds[i], me = { year: rd.year, ...rd.you, ...S.picks[rd.year] }, them = { ...rd.them, year: rd.year };
   $('#arena').innerHTML = `
     <div class="side me" id="meSide"><span class="lbl">You</span>
       <div class="flip mine" id="flipMe"><div class="inner"><div class="back">${cardBack}</div><div class="front">${card(me)}</div></div></div>
@@ -16686,7 +16704,7 @@ async function revealRound() {
   if (S.round !== round || !$('#vs')) return;
   $('#vs').classList.remove('drum');
   const rr = S.battle.rounds[round];
-  if (rr.rule === 'hand_rank' || rr.rule === 'same_hand') [['#pMe', rr.you], ['#pThem', rr.them]].forEach(([id, s]) => { const el = $(id + ' small'); if (el) el.textContent = `${statLabel()} · ${rankTxt(s)}`; });
+  if (rr.rule === 'hand_rank' || rr.rule === 'same_hand' || rr.rule === 'lobby') [['#pMe', rr.you], ['#pThem', rr.them]].forEach(([id, s]) => { const el = $(id + ' small'); if (el) el.textContent = s.nopick ? 'no pick made' : [statLabel(), rankTxt(s)].filter(Boolean).join(' · '); });
   if (r.w !== 'd') {
     $(r.w === 'w' ? '#meSide' : '#themSide').classList.add('win');
     $(r.w === 'w' ? '#themSide' : '#meSide').classList.add('lost');
@@ -16701,7 +16719,7 @@ async function revealRound() {
   const [m, t] = tally();
   $('#sMe').textContent = m; $('#sThem').textContent = t;
   dots(round);
-  announce(`${r.year}: ${fmt(r.a)} ${statLabel()} against ${fmt(r.b)}.${rr.rule === 'hand_rank' || rr.rule === 'same_hand' ? ` Yours was ${rankTxt(rr.you)}, theirs ${rankTxt(rr.them)}.` : ''} ${r.w === 'w' ? 'You take the round.' : r.w === 'l' ? 'They take the round.' : 'Drawn round.'} ${m} to ${t}.`);
+  announce(`${r.year}: ${fmt(r.a)} ${statLabel()} against ${fmt(r.b)}.${(rr.rule === 'hand_rank' || rr.rule === 'same_hand' || rr.rule === 'lobby') && !rr.you.nopick && !rr.them.nopick ? ` Yours was ${rankTxt(rr.you)}, theirs ${rankTxt(rr.them)}.` : ''} ${r.w === 'w' ? 'You take the round.' : r.w === 'l' ? 'They take the round.' : 'Drawn round.'} ${m} to ${t}.`);
   const last = round === S.battle.rounds.length - 1;
   go.textContent = last ? 'See result' : 'Next round'; go.dataset.act = last ? 'result' : 'nextround'; go.disabled = false;
   if (S.auto) autoTimer = setTimeout(() => last ? result() : nextRound().then(() => { autoTimer = setTimeout(revealRound, ms(700)); }), ms(1500));
@@ -16833,6 +16851,28 @@ async function quickPlays(ids) {
 const limiter = n => { let active = 0; const q = []; const next = () => { if (active >= n || !q.length) return; active++; const [fn, res, rej] = q.shift(); fn().then(res, rej).finally(() => { active--; next(); }); }; return (fn, first) => new Promise((res, rej) => { q[first ? 'unshift' : 'push']([fn, res, rej]); next(); }); };
 const duelQueue = limiter(3);
 const LOBBY_SIZES = [2, 4, 8, 16];
+const PICK_SECS = [30, 60, 90];                 // lobby pick timer per year (host chooses)
+const dur = t => { const x = (t || 0) / 1000; return x < 60 ? x.toFixed(1) + 's' : Math.floor(x / 60) + 'm ' + (x % 60).toFixed(1) + 's'; };   // draft time, to a tenth
+const mmss = t => { const s = Math.max(0, Math.round((t || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const noPick = year => ({ id: 'nopick-' + year, nopick: true, year, title: 'No pick made', artist: 'Ran out of time' });
+/* Lobby hands: the host's browser deals ten songs per year (same checks as a normal draft: real snippets,
+   one song per artist), the server checks them, and every player drafts from those same ten. */
+async function dealHands(decade) {
+  const years = YEARS(decade), out = {};
+  await pool(years, 3, async y => { const list = await Data.getYearSongs(y); await (list.full || Promise.resolve()); out[y] = list.map(x => x.id); });
+  return out;
+}
+/* A dealt hand as a year's song list (artwork + snippets found in this browser). Never throws: a song Apple can't find just has no play button. */
+function handList(ids) {
+  const out = ids.map(id => songOf(id)).filter(Boolean).map(x => ({ ...x }));
+  return (async () => {
+    try { await itunesLookup(out); } catch {}
+    const metas = await pool(out, 4, x => resolve(x).catch(() => ({ ...x, preview_url: null, artwork_url: null, external_url: null })));
+    metas.forEach((m, k) => Object.assign(out[k], m, { sort_order: k }));
+    out.done = true; out.full = Promise.resolve();
+    return out;
+  })();
+}
 /* Start rule: the host can launch once the number of joined players is exactly 2, 4, 8 or 16 (no byes). */
 const canStart = L => LOBBY_SIZES.includes(L.players.length) && L.players.length <= L.max;
 const startHint = L => {
@@ -16873,12 +16913,13 @@ const LocalLobby = {
   newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from({ length: 6 }, () => A[Math.floor(Math.random() * A.length)]).join(''); } while (this.byCode(c)); return c; },
   bot(L) {
     const used = new Set(L.players.map(p => p.name)), seed = Math.floor(Math.random() * 1e9);
-    return { id: 'bot' + seed, name: shuffle(BOT_NAMES).find(n => !used.has(n)) || 'Bot ' + (L.players.length + 1), bot: true, deck: botDeck(L.decade, seed) };
+    return { id: 'bot' + seed, name: shuffle(BOT_NAMES).find(n => !used.has(n)) || 'Bot ' + (L.players.length + 1), bot: true, picked: 0 };
   },
+  refresh(id) { return this.peek(id); },
   blank(o) { return { id: 'L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), status: 'lobby', round: -1, players: [], bracket: [], champion: null, watched: new Set(), ...o }; },
-  async create({ decade, max, deck, name }) {
-    const L = this.blank({ code: this.newCode(), decade, max, host: this.me });
-    L.players.push({ id: this.me, name, deck });
+  async create({ decade, max, name, secs }) {
+    const L = this.blank({ code: this.newCode(), decade, max, host: this.me, secs });
+    L.players.push({ id: this.me, name, picked: 0 });
     this.lobbies.set(L.id, L);
     this.trickle(L, 1 + Math.floor(Math.random() * Math.max(1, max - 2)));   // a few practice players drift in
     return L.id;
@@ -16893,22 +16934,21 @@ const LocalLobby = {
     let L = this.byCode(code);
     if (!L) {   // no game server yet: any other code opens a practice lobby, hosted by a bot, decade taken from the code
       const decade = DECADES[hueOf(code) % DECADES.length];
-      L = this.blank({ code, decade, max: 8, practice: true });
+      L = this.blank({ code, decade, max: 8, practice: true, secs: 60 });
       const host = this.bot(L); L.host = host.id; L.players.push(host, this.bot(L));
       this.lobbies.set(L.id, L);
     }
     const host = L.players.find(p => p.id === L.host);
-    return { id: L.id, code, decade: L.decade, host: host?.name || 'the host', players: L.players.length, max: L.max, status: L.status, member: L.players.some(p => p.id === this.me) };
+    return { id: L.id, code, decade: L.decade, host: host?.name || 'the host', players: L.players.length, max: L.max, status: L.status, secs: L.secs, member: L.players.some(p => p.id === this.me) };
   },
-  async join(code, deck, name) {
+  async join(code, name) {
     const L = this.byCode(String(code).toUpperCase()); if (!L) throw new Error('No lobby with that code. Check it and try again.');
     if (L.players.some(p => p.id === this.me)) return L.id;
     if (L.status !== 'lobby') throw new Error('That tournament has already started.');
-    if (L.decade !== deck.decade) throw new Error(`This lobby plays ${decadeLabel(L.decade)} decks.`);
     if (L.players.length >= L.max) throw new Error('That lobby is full.');
     if (L.kicked?.has(this.me)) throw new Error('The host removed you from this lobby.');
     if (L.players.some(p => p.name.toLowerCase() === name.toLowerCase())) throw new Error(`Someone in this lobby is already called ${name}. Pick another username.`);
-    L.players.push({ id: this.me, name, deck });
+    L.players.push({ id: this.me, name, picked: 0 });
     this.emit(L);
     if (L.host !== this.me) { this.trickle(L, 2 + Math.floor(Math.random() * 3)); this.botHost(L); }
     return L.id;
@@ -16916,8 +16956,8 @@ const LocalLobby = {
   botHost(L) {   // a practice host starts when the room is full, or after about 25 seconds (topping up to a valid size)
     const t0 = Date.now(), tick = () => {
       if (L.status !== 'lobby' || !this.lobbies.has(L.id)) return;
-      if (L.players.length >= L.max) return this.start(L.id, true);
-      if (Date.now() - t0 > 25000) { const to = LOBBY_SIZES.find(x => x >= L.players.length); while (L.players.length < to) L.players.push(this.bot(L)); this.emit(L); return this.start(L.id, true); }
+      if (L.players.length >= L.max) return this.start(L.id, null, true);
+      if (Date.now() - t0 > 25000) { const to = LOBBY_SIZES.find(x => x >= L.players.length); while (L.players.length < to) L.players.push(this.bot(L)); this.emit(L); return this.start(L.id, null, true); }
       setTimeout(tick, 1000);
     };
     setTimeout(tick, 1000);
@@ -16935,17 +16975,64 @@ const LocalLobby = {
     this.emit(L);
   },
   async fill(id) { const L = this.peek(id); if (!L || L.status !== 'lobby') return; while (L.players.length < L.max) L.players.push(this.bot(L)); this.emit(L); },
-  async start(id, byBot) {
+  async start(id, hands, byBot) {
     const L = this.peek(id); if (!L || L.status !== 'lobby') return;
     if (!byBot && L.host !== this.me) throw new Error('Only the host can start the tournament.');
     if (!canStart(L)) throw new Error(startHint(L));
-    const n = L.players.length, P = 2 ** Math.ceil(Math.log2(n)), R = Math.log2(P), seeds = shuffle(L.players.map(p => p.id));
+    const h = hands || await dealHands(L.decade);
+    if (L.status !== 'lobby') return;
+    Object.assign(L, { hands: h, status: 'drafting', mine: {}, opened: {}, picks: new Map(), skew: 0,
+      draft_ends: Date.now() + Object.keys(h).length * (L.secs + 450) * 1000 + 120000 });   // same allowance as the server: ten songs to hear, then the timer
+    L.players.forEach(p => { p.picked = 0; L.picks.set(p.id, {}); if (p.bot) this.botDraft(L, p); });
+    this.emit(L);
+  },
+  /* Practice bots lean towards the bigger hits with a little wobble, take 15-90% of the timer per pick,
+     and now and then run out of time. They play out at 4x speed so you're not kept waiting. */
+  botDraft(L, p) {
+    const r = Math.random, skill = .55 + r() * .4, picks = L.picks.get(p.id);
+    let t = 0;
+    Object.keys(L.hands).sort().forEach(y => {
+      const hand = L.hands[y].map(songOf).filter(Boolean), miss = r() < .04, ms = Math.round(L.secs * 1000 * (.15 + r() * .75));
+      const best = hand.map(x => [Math.log((x.pop || 0) + 1) + (1 - skill) * 6 * (r() - .5), x]).sort((a, b) => b[0] - a[0])[0]?.[1];
+      picks[y] = miss || !best ? { song: null, ms: L.secs * 1000 } : { song: best.id, ms };
+      t += picks[y].ms + 2500;
+      setTimeout(() => { if (L.status !== 'drafting') return; p.picked++; this.emit(L); this.draftClose(L.id); }, t / 4);
+    });
+  },
+  meSync(L) {   // my opened years whose timer ran out count as "No pick made"
+    const me = L.players.find(p => p.id === this.me), picks = L.picks.get(this.me);
+    for (const [y, at] of Object.entries(L.opened)) if (!picks[y] && Date.now() > at + (L.secs + 3) * 1000) { picks[y] = { song: null, ms: L.secs * 1000 }; L.mine[y] = { song: null, done: true }; }
+    if (me) me.picked = Object.keys(picks).length;
+  },
+  async draftOpen(id, year) {
+    const L = this.peek(id); if (!L || L.status !== 'drafting') throw new Error('The draft is over');
+    L.opened[year] ||= Date.now();
+    return { left_ms: Math.max(0, Math.min(L.opened[year] + L.secs * 1000, L.draft_ends) - Date.now()), song: L.mine[year]?.song || null, secs: L.secs };
+  },
+  async draftPick(id, year, song) {
+    const L = this.peek(id); if (!L) throw new Error('Tournament not found');
+    if (L.status !== 'drafting') return { ok: false, reason: 'over' };
+    const picks = L.picks.get(this.me), ms = Date.now() - (L.opened[year] || Date.now());
+    if (picks[year]) return { ok: picks[year].song === song, ms: picks[year].ms };
+    if (ms > (L.secs + 3) * 1000) return { ok: false, reason: 'time' };
+    picks[year] = { song, ms: Math.min(ms, L.secs * 1000) }; L.mine[year] = { song, done: true };
+    this.meSync(L); this.emit(L);
+    return { ok: true, ms: picks[year].ms };
+  },
+  async draftClose(id, force) {
+    const L = this.peek(id); if (!L) throw new Error('Tournament not found');
+    if (L.status !== 'drafting') return L.status;
+    this.meSync(L);
+    const n = Object.keys(L.hands).length;
+    if (force && L.host !== this.me) throw new Error('Only the host can close the draft.');
+    if (!force && Date.now() < L.draft_ends && L.players.some(p => (p.picked || 0) < n)) return 'drafting';
+    L.players.forEach(p => { const pk = L.picks.get(p.id); Object.keys(L.hands).forEach(y => { pk[y] ||= { song: null, ms: L.secs * 1000 }; }); p.picked = n; });
+    const P = L.players.length, R = Math.max(1, Math.log2(P)), seeds = shuffle(L.players.map(p => p.id));
     L.bracket = Array.from({ length: R }, (_, r) => Array.from({ length: P >> (r + 1) }, (_, k) => ({ id: `m${r}-${k}`, r, k, a: null, b: null, winner: null, state: 'wait', score: null, tie: false })));
-    const first = L.bracket[0], byes = P - n, byeAt = new Set(Array.from({ length: byes }, (_, i) => Math.floor(i * first.length / byes)));   // byes spread out
-    let s = 0;
-    first.forEach((m, k) => { m.a = seeds[s++]; m.b = byeAt.has(k) ? null : seeds[s++]; });
+    L.bracket[0].forEach((m, k) => { m.a = seeds[2 * k]; m.b = seeds[2 * k + 1]; });
     L.status = 'running'; L.round = 0;
     this.play(L, 0);
+    return 'running';
   },
   play(L, r) {
     const col = L.bracket[r];
@@ -16959,17 +17046,35 @@ const LocalLobby = {
     });
     this.emit(L); this.check(L);
   },
+  /* Lobby rules: same hands, more plays takes the round, no pick made loses it. Level on rounds: less total draft time goes through. */
   async duel(L, m) {
-    const A = L.players.find(p => p.id === m.a), B = L.players.find(p => p.id === m.b);
-    if (m.a === this.me || m.b === this.me) {   // your match: a full battle, so you can watch it round by round
-      const [me, them] = m.a === this.me ? [A, B] : [B, A];
-      const battle = await Data.startBattle(me.deck.id, { me: { ...me.deck, player_name: me.name }, opponent: { ...them.deck, player_name: them.name } });
-      const d = battleDecision(battle);
-      return { battle, winner: d.aWins ? me.id : them.id, score: m.a === this.me ? [d.sa, d.sb] : [d.sb, d.sa], tie: d.tie };
+    const years = Object.keys(L.hands).sort(), pa = L.picks.get(m.a) || {}, pb = L.picks.get(m.b) || {};
+    const ids = [...new Set(years.flatMap(y => [pa[y]?.song, pb[y]?.song]).filter(Boolean))];
+    const n = await quickPlays(ids), plays = new Map(ids.map((id, k) => [id, +n[k] || 0]));
+    statSource = lfmKey() && !S.lfmError ? 'lastfm' : 'chart';
+    const mine = m.a === this.me || m.b === this.me;
+    const metas = new Map(mine ? (await pool(ids.map(songOf), 6, x => resolve(x).catch(() => x))).map(x => [x.id, x]) : []);
+    const side = (id, y) => {
+      if (!id) return { id: null, title: 'No pick made', artist: 'Ran out of time', plays: 0, nopick: true };
+      const x = metas.get(id) || songOf(id);
+      return { id, title: x.title, artist: x.artist, artwork_url: x.artwork_url, preview_url: x.preview_url, external_url: x.external_url, plays: plays.get(id) || 0 };
+    };
+    const rounds = years.map(y => {
+      const a = pa[y]?.song, b = pb[y]?.song, A = side(a, y), B = side(b, y);
+      return { year: +y, rule: 'lobby', you: A, them: B, winner: !a && !b ? 'draw' : !a ? 'them' : !b ? 'you' : A.plays > B.plays ? 'you' : A.plays < B.plays ? 'them' : 'draw' };
+    });
+    const sa = rounds.filter(r => r.winner === 'you').length, sb = rounds.filter(r => r.winner === 'them').length;
+    const time = pk => years.reduce((t, y) => t + (pk[y]?.song ? pk[y].ms : L.secs * 1000), 0), ta = time(pa), tb = time(pb);
+    const aWins = sa !== sb ? sa > sb : ta <= tb, res = { winner: aWins ? m.a : m.b, score: [sa, sb], tie: sa === sb, time: [ta, tb] };
+    if (mine) {
+      const meA = m.a === this.me, nm = id => L.players.find(p => p.id === id)?.name || '';
+      const flip = r => ({ ...r, you: r.them, them: r.you, winner: { you: 'them', them: 'you' }[r.winner] || 'draw' });
+      const ys = meA ? sa : sb, os = meA ? sb : sa;
+      res.battle = { battle_id: 'p' + Date.now().toString(36), decade: L.decade, you: nm(this.me), opponent: nm(meA ? m.b : m.a),
+        your_score: ys, opponent_score: os, outcome: ys > os ? 'win' : ys < os ? 'loss' : 'draw', rounds: meA ? rounds : rounds.map(flip),
+        stat_source: statSource, lobby_draft: true, through: res.winner === this.me, tie: res.tie, time_you: meA ? ta : tb, time_them: meA ? tb : ta };
     }
-    const [pa, pb] = await Promise.all([quickPlays(A.deck.song_ids), quickPlays(B.deck.song_ids)]);
-    const d = decide(pa, pb);
-    return { winner: d.aWins ? A.id : B.id, score: [d.sa, d.sb], tie: d.tie };
+    return res;
   },
   roundDone(L) { return (L.bracket[L.round] || []).every(m => m.state === 'done' || m.state === 'bye'); },
   check(L) {
@@ -17010,11 +17115,11 @@ let LOBBY = window.DECKADE_LOBBY || LocalLobby;   // Live.start() swaps in the s
    ====================================================================== */
 const Tour = {
   run: store.get('tourRun', null),     // solo run in progress (survives a refresh)
-  size: 8, pending: null, lobbyId: null, unsub: null, seenSeats: new Set(),
+  size: 8, secs: 60, pending: null, lobbyId: null, unsub: null, seenSeats: new Set(), clock: null, waitTimer: 0,
   stats() { return store.get('tourStats', { runs: 0, titles: 0, finals: 0 }); },
   bump(k) { const s = this.stats(); s[k] = (s[k] || 0) + 1; store.set('tourStats', s); },
   saveRun() { store.set('tourRun', this.run); },
-  clear() { S.tour = null; S.tourNext = null; this.unsub?.(); this.unsub = null; },
+  clear() { S.tour = null; S.tourNext = null; this.unsub?.(); this.unsub = null; this.clockStop(); S.lobby = null; clearInterval(this.waitTimer); },
 
   /* ----- hub ----- */
   hub(dir = 'fwd') {
@@ -17041,12 +17146,13 @@ const Tour = {
       <section class="tpanel" data-reveal style="--i:1">
         <span class="tk">Private tournament</span>
         <h2>Play your friends</h2>
-        <p class="muted">Create a lobby and share its code. Everyone brings a deck from the same decade, the host starts it, and the bracket plays out until one deck is crowned.</p>
+        <p class="muted">Create a lobby and share its code. When the host starts, everyone drafts from the same ten songs for each year, against the clock. Then the bracket plays out until one player is crowned.</p>
         ${L && L.status !== 'done' ? `<button class="btn pri" data-act="tour-open" data-id="${esc(L.id)}">Back to lobby ${esc(L.code)}</button>` : ''}
         <label class="tname" for="tourName"><b>Your username</b><span class="small muted">Other players see this in the lobby and bracket.</span>
           <input id="tourName" maxlength="20" autocomplete="nickname" spellcheck="false" value="${esc(store.get('tourName', ''))}" placeholder="e.g. VinylQueen"></label>
         <h3 class="tsub">Create a lobby</h3>
         <div class="tchips" role="radiogroup" aria-label="Lobby size">${LOBBY_SIZES.map(n => `<button class="tchip size${n === this.size ? ' on' : ''}" data-act="tour-size" data-n="${n}" role="radio" aria-checked="${n === this.size}">Up to ${n} players</button>`).join('')}</div>
+        <div class="tchips" role="radiogroup" aria-label="Pick timer">${PICK_SECS.map(n => `<button class="tchip secs${n === this.secs ? ' on' : ''}" data-act="tour-secs" data-n="${n}" role="radio" aria-checked="${n === this.secs}">${n}s a year</button>`).join('')}</div>
         <div class="tchips">${chips('tour-create')}</div>
         <h3 class="tsub">Join with a code</h3>
         <form class="tjoin" id="tourJoin"><input id="tourCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7QX2M" aria-label="Lobby code"><button class="btn sec" type="submit">Join</button></form>
@@ -17089,10 +17195,11 @@ const Tour = {
     const p = this.pending, d = deckById(deckId);
     if (!p || !d) return this.hub();
     if (p.purpose === 'solo') return this.soloStart(d);
-    try {
-      const id = p.purpose === 'create' ? await LOBBY.create({ decade: p.decade, max: p.max, deck: d, name: p.name }) : await LOBBY.join(p.code, d, p.name);
-      this.open(id);
-    } catch (e) { this.hub(); setTimeout(() => this.msg(e.message), 60); }
+  },
+  async create(decade) {
+    const name = this.username(); if (!name) return;
+    try { this.open(await LOBBY.create({ decade, max: this.size, name, secs: this.secs })); }
+    catch (e) { this.msg(e.message); }
   },
   async join(code) {
     try {
@@ -17100,7 +17207,7 @@ const Tour = {
       const info = await LOBBY.lookup(code);
       if (info.member) return this.open(info.id);
       if (info.status !== 'lobby') throw new Error('That tournament has already started.');
-      this.decks(info.decade, 'join', { code: info.code, host: info.host, name });
+      this.open(await LOBBY.join(info.code, name));
     } catch (e) { this.msg(e.message); }
   },
 
@@ -17157,18 +17264,21 @@ const Tour = {
       return b;
     }
     const { battle: b, r, total } = await LOBBY.matchBattle(S.tour.id, S.tour.matchId);
-    const d = battleDecision(b);
-    b.tour = { kind: 'lobby', id: S.tour.id, matchId: S.tour.matchId, sa: d.sa, sb: d.sb, ta: d.ta, tb: d.tb, tie: d.tie, through: d.aWins,
-      name: stageName(r, total), next: d.aWins && r < total - 1 ? stageName(r + 1, total) : null, champion: d.aWins && r === total - 1 };
+    const d = battleDecision(b), timed = !!b.lobby_draft, through = timed ? !!b.through : d.aWins;   // draft lobbies: the server's call (ties go on draft time)
+    b.tour = { kind: 'lobby', id: S.tour.id, matchId: S.tour.matchId, sa: d.sa, sb: d.sb, ta: d.ta, tb: d.tb, tie: timed ? !!b.tie : d.tie, through,
+      timed, my: b.time_you, their: b.time_them,
+      name: stageName(r, total), next: through && r < total - 1 ? stageName(r + 1, total) : null, champion: through && r === total - 1 };
     return b;
   },
   badge(b) { return `<p class="tbadge">${esc(b.tour.name)}${b.tour.kind === 'solo' ? ' · win four in a row' : ' · lobby ' + esc(LOBBY.peek(b.tour.id)?.code || '')}</p>`; },
   /* result() calls these when the battle was a tournament match */
-  verdict(b) { const t = b.tour; return t.champion ? 'Champion' : t.through ? (t.tie ? 'Through on plays' : 'You go through') : 'Knocked out'; },
+  verdict(b) { const t = b.tour; return t.champion ? 'Champion' : t.through ? (t.tie ? (t.timed ? 'Through on time' : 'Through on plays') : 'You go through') : 'Knocked out'; },
   resultHtml(b) {
     const t = b.tour;
     if (t.kind === 'lobby') LOBBY.markWatched(t.id, t.matchId);
-    const tie = t.tie ? `<p class="small muted tres">Level at ${t.sa}–${t.sb} on rounds, so total plays decided it: ${short(t.ta)} against ${short(t.tb)}.</p>` : '';
+    const tie = !t.tie ? '' : t.timed
+      ? `<p class="small muted tres">Level at ${t.sa}–${t.sb} on rounds, so draft time decided it: you took ${dur(t.my)} in total, ${esc(b.opponent)} took ${dur(t.their)}.</p>`
+      : `<p class="small muted tres">Level at ${t.sa}–${t.sb} on rounds, so total plays decided it: ${short(t.ta)} against ${short(t.tb)}.</p>`;
     const line = t.champion ? `<p class="tres"><b>${t.kind === 'solo' ? 'Four wins in a row. The trophy is yours.' : 'You won the whole tournament.'}</b></p>`
       : t.through ? `<p class="tres">Through to ${esc(inThe(t.next))}.</p>` : `<p class="tres">Your run ends in ${esc(inThe(t.name))}.</p>`;
     const btns = t.kind === 'lobby'
@@ -17184,26 +17294,168 @@ const Tour = {
     this.clear();
     const L = LOBBY.peek(id); if (!L) return this.hub();
     this.lobbyId = id; this.seenSeats = new Set(L.players.map(p => p.id));
-    const head = L.status === 'lobby'
-      ? `<div class="tl-head"><div><p class="count">Private tournament · ${decadeLabel(L.decade)} decks</p><h1>Lobby</h1><p class="muted">Share the code. When everyone's in, the host starts the bracket.</p></div>
+    if (L.status === 'drafting' && !this.draftDone(L)) return this.draftGo(L);     // everyone drafts as soon as the host starts
+    const view = L.status === 'lobby' ? 'lobby' : L.status === 'drafting' ? 'drafting' : 'bracket';
+    const head = view === 'drafting'
+      ? `<div class="tl-head"><div><p class="count">Private tournament · ${decadeLabel(L.decade)} · code ${esc(L.code)}</p><h1>Draft</h1><p class="muted">Your picks are in. The bracket is drawn once everyone has finished.</p></div></div>`
+      : L.status === 'lobby'
+      ? `<div class="tl-head"><div><p class="count">Private tournament · ${decadeLabel(L.decade)}</p><h1>Lobby</h1><p class="muted">Share the code. When everyone's in, the host starts the draft.</p></div>
          <div class="tl-code"><span class="small muted">Lobby code</span><b class="code">${esc(L.code)}</b><div class="actions"><button class="btn sec" data-act="tour-copy" data-what="code">Copy code</button><button class="btn sec" data-act="tour-copy" data-what="link">Copy invite link</button></div></div></div>`
       : `<div class="tl-head"><div><p class="count">Private tournament · ${decadeLabel(L.decade)} · code ${esc(L.code)}</p><h1>Bracket</h1></div></div>`;
     show(`
     <div class="bar"><button class="link" data-act="tour-hub">Tournaments</button></div>
     ${head}
-    <div id="tourLive" data-id="${esc(L.id)}" data-status="${L.status === 'lobby' ? 'lobby' : 'bracket'}">${this.live(L)}</div>
+    <div id="tourLive" data-id="${esc(L.id)}" data-status="${view}">${this.live(L)}</div>
     ${LOBBY.live ? '' : '<p class="small tnote">Practice mode: the other players here are practice bots. Once the game server is live, real players join with the code.</p>'}`, {
       dir, then: () => { if (L.status === 'done' && L.champion === LOBBY.me && this.spoilerFree(L)) setTimeout(confetti, ms(300)); }
     });
-    this.unsub = LOBBY.subscribe(id, L2 => {
+    const onState = L2 => {
       const box = $('#tourLive'); if (!box || box.dataset.id !== L2.id) return;
       if (L2.kicked === true || (L2.status === 'lobby' && !L2.players.some(p => p.id === LOBBY.me))) { this.lobbyId = null; this.hub('back'); return setTimeout(() => this.msg('The host removed you from that lobby.'), 60); }
       if (L2.status === 'closed') { this.lobbyId = null; this.hub('back'); return setTimeout(() => this.msg('The host closed that lobby.'), 60); }
-      if (box.dataset.status !== (L2.status === 'lobby' ? 'lobby' : 'bracket')) return this.open(L2.id);   // lobby -> bracket
+      if (box.dataset.status !== (L2.status === 'lobby' ? 'lobby' : L2.status === 'drafting' ? 'drafting' : 'bracket')) return this.open(L2.id);   // lobby -> draft -> bracket
       box.innerHTML = this.live(L2);
-    });
+    };
+    this.unsub = LOBBY.subscribe(id, onState);
+    const unsub = this.unsub;
+    setTimeout(() => { const L2 = LOBBY.peek(id); if (L2 && this.unsub === unsub) onState(L2); }, 450);   // catch changes made while the screen was swapping in
+    if (view === 'drafting') {        // waiting room: keep the countdown fresh and nudge the server to close the draft
+      let k = 0; LOBBY.draftClose(id).catch(() => {});
+      this.waitTimer = setInterval(() => {
+        const el = $('#draftLeft'), L2 = LOBBY.peek(id); if (!el || !L2) return clearInterval(this.waitTimer);
+        const left = (L2.draft_ends || 0) - (Date.now() + (L2.skew || 0));
+        el.textContent = left > 0 ? 'Draft closes by itself in ' + mmss(left) : 'Drawing the bracket…';
+        if (++k % 8 === 0 || left <= 0) LOBBY.draftClose(id).catch(() => {});
+      }, 1000);
+    }
   },
-  live(L) { return L.status === 'lobby' ? this.lobbyInner(L) : this.bracketInner(L); },
+  live(L) { return L.status === 'lobby' ? this.lobbyInner(L) : L.status === 'drafting' ? this.draftInner(L) : this.bracketInner(L); },
+  draftDone(L) { return !!L.hands && Object.keys(L.hands).every(y => L.mine?.[y]?.done || L.mine?.[y]?.song); },
+  draftInner(L) {
+    const n = Object.keys(L.hands || {}).length, me = LOBBY.me, done = p => (p.picked || 0) >= n, all = L.players.every(done);
+    const left = (L.draft_ends || 0) - (Date.now() + (L.skew || 0));
+    const seats = L.players.map(p => `<div class="seat${p.id === me ? ' me' : ''}${done(p) ? ' ready' : ''}"><span class="av" style="--h:${hueOf(p.name) % 360}">${esc(p.name.trim()[0] || '?')}</span><div><b>${esc(p.name)}</b><span class="small muted">${done(p) ? 'Draft done' : `Drafting: ${p.picked || 0} of ${n} years`}${p.id === me ? ' · You' : ''}</span></div>${done(p) ? '<span class="tick" aria-hidden="true">✓</span>' : ''}</div>`).join('');
+    return `
+      <div class="tl-meta"><span>${L.players.filter(done).length} of ${L.players.length} drafts done</span><span>${L.secs}s to pick each year</span><span id="draftLeft">${all || left <= 0 ? 'Drawing the bracket…' : 'Draft closes by itself in ' + mmss(left)}</span></div>
+      <div class="seats">${seats}</div>
+      <div class="actions">${L.host === me && !all ? '<button class="btn sec" data-act="tour-closedraft">Close the draft now</button>' : ''}<button class="link" data-act="tour-hub">Tournaments</button></div>
+      <p class="small muted" id="tourHint">${L.host === me && !all ? 'Closing early gives anyone still drafting "No pick made" for every year they haven\'t picked yet.' : 'Same ten songs per year for everyone. Most plays wins each round; level on rounds goes to whoever drafted faster.'}</p>`;
+  },
+
+  /* ----- lobby draft: everyone gets the same ten songs per year, against a per-year clock ----- */
+  draftGo(L) {
+    if (!L?.hands) return this.open(this.lobbyId);
+    this.clear(); this.lobbyId = L.id;
+    const years = Object.keys(L.hands).map(Number).sort((a, b) => a - b);
+    S.lobby = { id: L.id, code: L.code, secs: L.secs, opened: new Set(years.filter(y => L.mine?.[y]?.opened || L.opened?.[y])) };
+    this.opening = null;
+    Object.assign(S, { decade: L.decade, years, picks: {}, editing: false, deckId: null, tour: null });
+    yearCache.clear();
+    let prev = Promise.resolve();
+    for (const y of years) {
+      const m = L.mine?.[y];
+      if (m?.song) { S.picks[y] = { ...songOf(m.song), ...(cache.get('m:' + m.song) || {}) }; continue; }
+      if (m?.done) { S.picks[y] = noPick(y); continue; }
+      const p = prev.then(() => handList(L.hands[y])); p.then(() => { p.ready = true; }); prev = p;   // one year after another, in order
+      yearCache.set(y, p);
+    }
+    const i = years.findIndex(y => !S.picks[y]);
+    if (i < 0) return this.draftFinished();
+    openYear(i, 'fwd');
+  },
+  clockEl() {
+    let c = $('#lclock');
+    if (!c) { c = document.createElement('div'); c.id = 'lclock'; c.className = 'lclock'; c.hidden = true; c.innerHTML = '<span class="vclock" aria-hidden="true"><span></span></span><b></b>'; document.body.append(c); }
+    return c;
+  },
+  async clockStart(year) {
+    if (this.clock?.year === year || this.opening === year) return;     // the grid redraws (votes, reveals): one clock per year
+    this.clockStop();
+    const lob = S.lobby; if (!lob) return;
+    this.opening = year;
+    let r;
+    for (let tries = 0; !r; tries++) {
+      try { r = await LOBBY.draftOpen(lob.id, year); }
+      catch (e) {
+        if (S.lobby !== lob) { this.opening = null; return; }
+        if (/over/i.test(e.message)) { this.opening = null; return this.draftFinished(); }
+        if (tries >= 4) { this.opening = null; announce(e.message); return; }
+        await wait(1200);          // network blip, or last year's clock hasn't quite run out on the server yet
+      }
+    }
+    this.opening = null; lob.opened.add(year);
+    if (S.lobby !== lob || S.years[S.yi] !== year || S.picks[year]) return;
+    if (r.song) { S.picks[year] = { ...songOf(r.song), ...(cache.get('m:' + r.song) || {}) }; return advance(); }   // already picked (another tab)
+    const total = (r.secs || lob.secs) * 1000;
+    this.clock = { year, total, ends: performance.now() + r.left_ms, iv: setInterval(() => this.clockTick(), 200), said: 0 };
+    const c = this.clockEl(); c.hidden = false; c.querySelector('b').textContent = `Pick your ${year} song`;
+    this.clockTick();
+  },
+  clockTick() {
+    const k = this.clock; if (!k) return;
+    const left = Math.max(0, k.ends - performance.now()), c = $('#lclock'), v = c?.querySelector('.vclock');
+    if (v) { v.querySelector('span').textContent = Math.ceil(left / 1000); v.style.setProperty('--t', (left / k.total).toFixed(3)); v.classList.toggle('hurry', left <= 10000); }
+    if (left <= 10000 && !k.said) { k.said = 1; announce('Ten seconds left to pick.'); }
+    if (!left) this.timeUp(k.year);
+  },
+  /* Lobby listening: each snippet plays through, then a 10-second countdown on Next moves to the next song.
+     Stopped early, no snippet, or the browser blocks it: the countdown starts straight away. */
+  async listen(s) {
+    if (!S.lobby || $('.stage')?.dataset.song !== s.id) return;
+    const here = () => S.lobby && $('.stage')?.dataset.song === s.id;
+    const count = () => {
+      if (!here()) return;
+      const b = $('#nextBtn'); if (!b) return;
+      let n = 10; b.disabled = false; b.classList.remove('wait');
+      const lbl = b.querySelector('span[style]'), base = lbl?.textContent || 'Next song';
+      const step = () => {
+        if (!here() || !b.isConnected) return;
+        if (Player.id === s.id) { n = 10; if (lbl) lbl.textContent = base; autoTimer = setTimeout(step, 500); return; }   // snippet still playing (or replayed): hold
+        if (n <= 0) { if (lbl) lbl.textContent = base; return b.click(); }
+        if (lbl) lbl.textContent = `${base} in ${n}`; n--;
+        autoTimer = setTimeout(step, 1000);
+      };
+      step();
+    };
+    if (s.preview_url) await Player.play(s);
+    count();     // holds while the snippet plays; counts down once it ends, is stopped, or never started
+  },
+  clockStop() { if (this.clock) clearInterval(this.clock.iv); this.clock = null; const c = $('#lclock'); if (c) c.hidden = true; },
+  /* The pick is timed on the server. Resolves true when it counted, false when it was too late. */
+  async clockPick(year, s) {
+    const lob = S.lobby; this.clockStop();
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const r = await LOBBY.draftPick(lob.id, year, s.id);
+        if (r.ok) return true;
+        if (r.reason === 'over') { this.draftFinished(); return false; }
+        this.timeUp(year, true); return false;
+      } catch (e) { console.warn('draft_pick', e); await wait(800); }
+    }
+    this.timeUp(year, true); return false;
+  },
+  timeUp(year, late) {
+    this.clockStop();
+    if (!S.lobby || S.years[S.yi] !== year) return;
+    if (S.picks[year] && !late) return;
+    S.picks[year] = noPick(year); S.busy = true; Vote.stop(); Player.stop(); clearTimers();
+    $(`.ypill[data-i="${S.yi}"]`)?.classList.add('done');
+    const last = S.years.every(y => S.picks[y]), box = $('#stageBox'), list = $('.list');
+    if (list) list.hidden = true;
+    if (box) box.innerHTML = `<div class="stage in nopick" style="display:block"><div class="pickhead"><div><h2>Time's up. No pick made for ${year}.</h2><p>${late ? 'Your pick landed after the clock ran out. ' : ''}A year with no pick loses its round in every match.</p></div>
+      <div class="actions"><button class="btn pri" data-act="continue">${last ? 'Finish your draft' : 'Next year'}</button></div></div></div>`;
+    announce(`Time's up. No pick made for ${year}.`); buzz(30);
+    LOBBY.draftClose(S.lobby.id).catch(() => {});
+    autoTimer = setTimeout(() => { if ($('#stageBox [data-act="continue"]')) advance(); }, 5000);
+  },
+  async draftFinished() {
+    const id = S.lobby?.id || this.lobbyId;
+    this.clockStop(); S.lobby = null;
+    show(`<div class="finding"><div class="vinyl" aria-hidden="true"></div><p class="count">Draft done</p><h2>Back to the lobby<span class="dots3" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></h2></div>`);
+    try { await LOBBY.draftClose(id); } catch (e) { console.warn(e); }
+    try { await LOBBY.refresh(id); } catch (e) { console.warn(e); }
+    this.open(id);
+  },
   lobbyInner(L) {
     const me = LOBBY.me, host = L.host === me, hostName = L.players.find(p => p.id === L.host)?.name || 'the host';
     const seats = Array.from({ length: L.max }, (_, i) => L.players[i]).map(p => {
@@ -17214,13 +17466,13 @@ const Tour = {
       return `<div class="seat${p.id === me ? ' me' : ''}${pop ? ' pop' : ''}"><span class="av" style="--h:${hueOf(p.name) % 360}">${esc(p.name.trim()[0] || '?')}</span><div><b>${esc(p.name)}</b><span class="small muted">${tags || 'Ready'}</span></div>${kick}</div>`;
     }).join('');
     return `
-      <div class="tl-meta"><span>${L.players.length} of ${L.max} seats filled</span><span>${decadeLabel(L.decade)} decks only</span></div>
+      <div class="tl-meta"><span>${L.players.length} of ${L.max} seats filled</span><span>${decadeLabel(L.decade)}</span>${L.secs ? `<span>${L.secs}s to pick each year</span>` : ''}</div>
       <div class="seats">${seats}</div>
       <div class="actions">${host
         ? `<button class="btn pri" data-act="tour-start" ${canStart(L) ? '' : 'disabled'}>Start with ${L.players.length} player${L.players.length === 1 ? '' : 's'}</button>${!LOBBY.live && L.players.length < L.max ? '<button class="btn sec" data-act="tour-fill">Fill seats with practice bots</button>' : ''}`
         : `<p class="muted twait">Waiting for ${esc(hostName)} to start<span class="dots3" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></p>`}
         <button class="link" data-act="tour-leave">Leave lobby</button></div>
-      <p class="small muted" id="tourHint">${host ? (startHint(L) || `Ready: ${L.players.length} players makes a full bracket. You can start now or wait for more (2, 4, 8 or 16).`) + ' Tap ✕ on a seat to remove that player.' : 'The host starts when 2, 4, 8 or 16 players are in. The bracket is drawn at random.'}</p>`;
+      <p class="small muted" id="tourHint">${host ? (startHint(L) || `Ready: ${L.players.length} players makes a full bracket. You can start now or wait for more (2, 4, 8 or 16).`) + ' Tap ✕ on a seat to remove that player.' : 'The host starts when 2, 4, 8 or 16 players are in. Then everyone drafts from the same ten songs per year, and the bracket is drawn at random.'}</p>`;
   },
   spoilerFree(L) {   // hide your own result until you've watched it
     const mine = L.bracket.flat().find(m => (m.a === LOBBY.me || m.b === LOBBY.me) && m.state === 'done' && !L.watched.has(m.id));
@@ -17246,7 +17498,7 @@ const Tour = {
       const sc = m.state === 'done' ? (hide ? '?' : m.score[side === 'a' ? 0 : 1]) : m.state === 'live' ? '…' : '';
       return `<div class="p${w}${id === me ? ' me' : ''}"><span class="nm">${id ? esc(nm(id)) : m.state === 'bye' ? '<i class="muted">bye</i>' : '<i class="muted">to be decided</i>'}</span><span class="s">${sc}</span></div>`;
     };
-    const grid = L.bracket.map((col, ri) => `<div class="bcol"><h3>${stageName(ri, R)}</h3><div class="bms">${col.map(m => `<div class="bm ${m.state}${m.a === me || m.b === me ? ' mine' : ''}">${row(m, 'a')}${row(m, 'b')}${m.tie && m.state === 'done' && !unwatched(m) ? '<span class="tag">level on rounds, won on total plays</span>' : ''}</div>`).join('')}</div></div>`).join('');
+    const grid = L.bracket.map((col, ri) => `<div class="bcol"><h3>${stageName(ri, R)}</h3><div class="bms">${col.map(m => `<div class="bm ${m.state}${m.a === me || m.b === me ? ' mine' : ''}">${row(m, 'a')}${row(m, 'b')}${m.tie && m.state === 'done' && !unwatched(m) ? `<span class="tag">level on rounds, won on ${L.secs ? 'draft time' : 'total plays'}</span>` : ''}</div>`).join('')}</div></div>`).join('');
     const champ = `<div class="bcol champcol"><h3>Champion</h3><div class="bms"><div class="bm crown${L.status === 'done' && this.spoilerFree(L) ? ' on' : ''}">${CROWN}<b>${L.status === 'done' && this.spoilerFree(L) ? esc(nm(L.champion)) : '?'}</b></div></div></div>`;
     return `<div class="tstatus">${status}<div class="actions">${act}</div></div>
       <div class="bracket" style="--cols:${R + 1}">${grid}${champ}</div>`;
@@ -17254,7 +17506,8 @@ const Tour = {
   playMatch(mid) {
     const L = LOBBY.peek(this.lobbyId), me = L?.players.find(p => p.id === LOBBY.me);
     if (!L || !me) return this.hub();
-    useDeck(me.deck); S.tour = { kind: 'lobby', id: L.id, matchId: mid }; battle();
+    if (L.hands) Object.assign(S, { decade: L.decade, years: YEARS(L.decade), picks: {}, deckId: null }); else useDeck(me.deck);
+    S.tour = { kind: 'lobby', id: L.id, matchId: mid }; battle();
   },
   async copy(what, el) {
     const L = LOBBY.peek(this.lobbyId); if (!L) return;
@@ -17267,8 +17520,11 @@ const Tour = {
     try {
       if (a === 'tour-hub') this.hub('back');
       else if (a === 'tour-solo') this.decks(+el.dataset.d, 'solo');
-      else if (a === 'tour-create') { const name = this.username(); if (name) this.decks(+el.dataset.d, 'create', { max: this.size, name }); }
+      else if (a === 'tour-create') { el.disabled = true; await this.create(+el.dataset.d); el.disabled = false; }
       else if (a === 'tour-size') { this.size = +el.dataset.n; $$('.tchip.size').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+      else if (a === 'tour-secs') { this.secs = +el.dataset.n; $$('.tchip.secs').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+      else if (a === 'tour-draftgo') this.draftGo(LOBBY.peek(this.lobbyId));
+      else if (a === 'tour-closedraft') { el.disabled = true; await LOBBY.draftClose(this.lobbyId, true); }
       else if (a === 'tour-deck') this.chosen(el.dataset.id);
       else if (a === 'tour-draft') this.draft();
       else if (a === 'tour-ladder') this.ladder();
@@ -17278,7 +17534,7 @@ const Tour = {
       else if (a === 'tour-copy') this.copy(el.dataset.what, el);
       else if (a === 'tour-fill') await LOBBY.fill(this.lobbyId);
       else if (a === 'tour-kick') { el.disabled = true; await LOBBY.kick(this.lobbyId, el.dataset.p); }
-      else if (a === 'tour-start') { el.disabled = true; await LOBBY.start(this.lobbyId); }
+      else if (a === 'tour-start') { el.disabled = true; el.textContent = 'Dealing the hands…'; try { await LOBBY.start(this.lobbyId, await dealHands(LOBBY.peek(this.lobbyId).decade)); } catch (e) { el.disabled = false; el.textContent = 'Start'; throw e; } }
       else if (a === 'tour-advance') { el.disabled = true; await LOBBY.advance(this.lobbyId); }
       else if (a === 'tour-leave') { await LOBBY.leave(this.lobbyId); this.lobbyId = null; this.hub('back'); }
       else if (a === 'tour-match') this.playMatch(el.dataset.m);
@@ -17289,7 +17545,7 @@ const Tour = {
     if (code == null && !q.has('tournament') && location.hash !== '#tournaments') return false;
     history.replaceState(null, '', location.pathname);
     this.hub('fwd');
-    if (code) this.join(code);
+    if (code) { const el = $('#tourCode'); if (el) el.value = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); this.join(code); }   // code stays in the box if a username is needed first
     return true;
   }
 };
