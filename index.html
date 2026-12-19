@@ -16330,11 +16330,10 @@ async function openYear(i, dir) {
   </div>
   <div class="draft-head">
     <h1 class="bigyear" data-y="${year}" aria-label="${year}">${digits}</h1>
-    <label class="toggle"><input type="checkbox" id="autoplay" ${S.autoplay ? 'checked' : ''}> Play each snippet as it arrives</label>
+    ${S.lobby ? '' : `<label class="toggle"><input type="checkbox" id="autoplay" ${S.autoplay ? 'checked' : ''}> Play each snippet as it arrives</label>`}
   </div>
   <div id="stageBox"></div>
-  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: reveal });
-  if (S.lobby) Tour.clockStart(year);   /* TOURNAMENT hook: lobby pick timer */
+  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: () => { if (S.lobby?.opened.has(year)) S.shown = S.songs.length; reveal(); } });   // lobby: clock already running for this year, straight to the ten
 }
 
 async function reveal() {
@@ -16375,6 +16374,7 @@ async function reveal() {
     const list = $('.list'); if (list) list.hidden = true;
     Player.sync();
     fitGrid(true);
+    if (S.lobby && !picked) Tour.clockStart(y);   /* TOURNAMENT hook: the lobby pick timer starts once all ten are out */
     if (voting) { Vote.paint(); Vote.tick(); announce(`Chat vote open for ${STREAM.secs} seconds. Type 1 to ${S.songs.length}.`); }
     return;
   }
@@ -16388,8 +16388,9 @@ async function reveal() {
       <p class="count">Song ${S.shown} of ${SONGS_PER_YEAR}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></p>
       <div class="song-t">${words(s.title)}</div>
       <div class="song-a">${esc(s.artist)}</div>
-      <div class="actions">${playBtn(s, true)}<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button></div>
+      <div class="actions">${playBtn(s, true)}${S.lobby ? '' : `<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button>`}</div>
       ${s.external_url ? `<a class="link small" href="${esc(s.external_url)}" target="_blank" rel="noopener">Listen on ${esc(s.external_label || 'Apple Music')}</a>` : '<span class="small" style="color:var(--ink-muted)">No preview found for this one</span>'}
+      ${S.lobby ? '<p class="chatnote">Picking opens once all ten are out, and so does your pick timer. Each song moves on 10 seconds after its snippet ends.</p>' : ''}
       ${streaming() ? `<p class="chatnote">Chat votes once all ten are out. This is number <b>${S.shown}</b>.</p>` : ''}
       <div class="actions"><button class="btn sec next wait" style="--dwell:${ms(DWELL_MS)}ms" id="nextBtn" data-act="next" disabled><span class="fill"></span><span style="position:relative">${S.shown === SONGS_PER_YEAR ? 'See all ten' : 'Next song'}</span></button>${S.shown < SONGS_PER_YEAR ? '<button class="btn sec" data-act="seeall">See all ten</button>' : ''}<span class="swipe-hint">or swipe left</span></div>
     </div>
@@ -16398,7 +16399,8 @@ async function reveal() {
   requestAnimationFrame(() => requestAnimationFrame(() => box.firstElementChild?.classList.add('in')));
   renderRows(s.id);
   dwellTimer = setTimeout(() => { const b = $('#nextBtn'); if (b) b.disabled = false; }, ms(DWELL_MS));
-  if (S.autoplay) autoplayTimer = setTimeout(() => { if ($('.stage')?.dataset.song === s.id) Player.play(s); }, ms(900));
+  if (S.lobby) autoplayTimer = setTimeout(() => Tour.listen(s), ms(900));   /* TOURNAMENT hook: lobby songs play, then move on by themselves */
+  else if (S.autoplay) autoplayTimer = setTimeout(() => { if ($('.stage')?.dataset.song === s.id) Player.play(s); }, ms(900));
 }
 
 function renderRows(newest) {
@@ -16409,7 +16411,7 @@ function renderRows(newest) {
       ${cover(s)}
       <div class="tx"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div>
       ${playBtn(s)}
-      <button class="pk" data-act="pick" data-id="${esc(s.id)}">${picked && picked.id === s.id ? 'Picked' : 'Pick'}</button>
+      ${S.lobby ? '' : `<button class="pk" data-act="pick" data-id="${esc(s.id)}">${picked && picked.id === s.id ? 'Picked' : 'Pick'}</button>`}
     </div>`).join('') || '<p class="muted small">Songs you have heard will collect here so you can compare them and pick the one with the most plays.</p>';
   Player.sync();
 }
@@ -16430,6 +16432,7 @@ function fly(from, to) {
 }
 async function pickSong(id, el, how = {}) {
   const s = S.songs.find(x => x.id === id); if (!s || S.busy) return;
+  if (S.lobby && Tour.clock?.year !== S.years[S.yi]) return;     // lobby: picks only count once the year's clock is running
   if (Vote.active && !how.chat) return;      // chat is choosing this one
   S.busy = true; Vote.stop();
   $$('#stageBox button, #rows button').forEach(b => b.disabled = true);   // no more Next / Pick until the next year opens
@@ -16979,7 +16982,7 @@ const LocalLobby = {
     const h = hands || await dealHands(L.decade);
     if (L.status !== 'lobby') return;
     Object.assign(L, { hands: h, status: 'drafting', mine: {}, opened: {}, picks: new Map(), skew: 0,
-      draft_ends: Date.now() + Object.keys(h).length * (L.secs + 25) * 1000 + 60000 });
+      draft_ends: Date.now() + Object.keys(h).length * (L.secs + 450) * 1000 + 120000 });   // same allowance as the server: ten songs to hear, then the timer
     L.players.forEach(p => { p.picked = 0; L.picks.set(p.id, {}); if (p.bot) this.botDraft(L, p); });
     this.emit(L);
   },
@@ -17344,7 +17347,8 @@ const Tour = {
     if (!L?.hands) return this.open(this.lobbyId);
     this.clear(); this.lobbyId = L.id;
     const years = Object.keys(L.hands).map(Number).sort((a, b) => a - b);
-    S.lobby = { id: L.id, code: L.code, secs: L.secs };
+    S.lobby = { id: L.id, code: L.code, secs: L.secs, opened: new Set(years.filter(y => L.mine?.[y]?.opened || L.opened?.[y])) };
+    this.opening = null;
     Object.assign(S, { decade: L.decade, years, picks: {}, editing: false, deckId: null, tour: null });
     yearCache.clear();
     let prev = Promise.resolve();
@@ -17365,18 +17369,21 @@ const Tour = {
     return c;
   },
   async clockStart(year) {
+    if (this.clock?.year === year || this.opening === year) return;     // the grid redraws (votes, reveals): one clock per year
     this.clockStop();
     const lob = S.lobby; if (!lob) return;
+    this.opening = year;
     let r;
     for (let tries = 0; !r; tries++) {
       try { r = await LOBBY.draftOpen(lob.id, year); }
       catch (e) {
-        if (S.lobby !== lob) return;
-        if (/over/i.test(e.message)) return this.draftFinished();
-        if (tries >= 4) { announce(e.message); return; }
+        if (S.lobby !== lob) { this.opening = null; return; }
+        if (/over/i.test(e.message)) { this.opening = null; return this.draftFinished(); }
+        if (tries >= 4) { this.opening = null; announce(e.message); return; }
         await wait(1200);          // network blip, or last year's clock hasn't quite run out on the server yet
       }
     }
+    this.opening = null; lob.opened.add(year);
     if (S.lobby !== lob || S.years[S.yi] !== year || S.picks[year]) return;
     if (r.song) { S.picks[year] = { ...songOf(r.song), ...(cache.get('m:' + r.song) || {}) }; return advance(); }   // already picked (another tab)
     const total = (r.secs || lob.secs) * 1000;
@@ -17390,6 +17397,28 @@ const Tour = {
     if (v) { v.querySelector('span').textContent = Math.ceil(left / 1000); v.style.setProperty('--t', (left / k.total).toFixed(3)); v.classList.toggle('hurry', left <= 10000); }
     if (left <= 10000 && !k.said) { k.said = 1; announce('Ten seconds left to pick.'); }
     if (!left) this.timeUp(k.year);
+  },
+  /* Lobby listening: each snippet plays through, then a 10-second countdown on Next moves to the next song.
+     Stopped early, no snippet, or the browser blocks it: the countdown starts straight away. */
+  async listen(s) {
+    if (!S.lobby || $('.stage')?.dataset.song !== s.id) return;
+    const here = () => S.lobby && $('.stage')?.dataset.song === s.id;
+    const count = () => {
+      if (!here()) return;
+      const b = $('#nextBtn'); if (!b) return;
+      let n = 10; b.disabled = false; b.classList.remove('wait');
+      const lbl = b.querySelector('span[style]'), base = lbl?.textContent || 'Next song';
+      const step = () => {
+        if (!here() || !b.isConnected) return;
+        if (Player.id === s.id) { n = 10; if (lbl) lbl.textContent = base; autoTimer = setTimeout(step, 500); return; }   // snippet still playing (or replayed): hold
+        if (n <= 0) { if (lbl) lbl.textContent = base; return b.click(); }
+        if (lbl) lbl.textContent = `${base} in ${n}`; n--;
+        autoTimer = setTimeout(step, 1000);
+      };
+      step();
+    };
+    if (s.preview_url) await Player.play(s);
+    count();     // holds while the snippet plays; counts down once it ends, is stopped, or never started
   },
   clockStop() { if (this.clock) clearInterval(this.clock.iv); this.clock = null; const c = $('#lclock'); if (c) c.hidden = true; },
   /* The pick is timed on the server. Resolves true when it counted, false when it was too late. */
