@@ -361,6 +361,7 @@ footer .link{font-size:13px;color:var(--ink-soft)}
 .arena .tc{width:100%;max-width:300px;justify-self:center;transition:transform .6s var(--ease-spring),box-shadow .6s,opacity .6s}
 .arena .side{display:grid;gap:10px;justify-items:center}
 .arena .side .lbl{font-weight:800;font-size:14px}
+.arena .cw{display:contents}
 .side.me .lbl{color:var(--brand-text)}.side.them .lbl{color:var(--side-b-text)}
 .vs{display:grid;justify-items:center;gap:6px}
 .vs .y{font-family:var(--font-mono);font-weight:700;font-size:clamp(28px,5vw,52px)}
@@ -463,12 +464,40 @@ html[data-dir=prev]::view-transition-new(root){animation-name:vt-in-l}
   .tc .t{font-size:14px}
   .dot{width:34px;height:34px}
   .ctrl .btn{flex:1 1 100%}
+  /* Battle on phones: score, both cards, play buttons, round dots and Reveal all fit on one screen without scrolling */
+  .tbadge{margin:0 0 4px;font-size:11px}
+  .score{gap:14px;margin:0 0 6px}
+  .score .s{font-size:clamp(30px,9vw,44px)}
+  .score .who{font-size:12px}
+  .arena{gap:6px 10px}
+  .arena .side{gap:6px}
+  .arena .side .lbl{font-size:13px}
+  .vs{gap:10px}
+  .vs .y{font-size:22px}
+  .vs .v{width:32px;height:32px;font-size:11px}
+  .arena .cw{display:block;position:relative;width:100%;max-width:clamp(118px,calc(100svh - 440px),300px);justify-self:center}
+  .arena .cw .flip{max-width:none}
+  .arena .cw>.play{position:absolute;right:6px;top:6px;z-index:2;width:44px;height:44px;box-shadow:0 4px 14px rgba(0,0,0,.45);background:conic-gradient(var(--gold) calc(var(--p)*1turn),rgba(20,17,15,.75) 0)}
+  .arena .tc{padding:8px}
+  .arena .tc .yr{display:none}
+  .arena .tc .t{font-size:13px;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .arena .tc .a{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .arena .plays{font-size:20px;gap:4px}
+  .arena .plays small{font-size:11px}
+  .dots{gap:5px;margin:10px 0}
+  .dots .dot{width:28px;height:28px;font-size:10px}
+  .bctrl{gap:8px}
+  .bctrl .btn{min-height:44px;padding:0 14px;font-size:15px}
+  .bctrl .btn.pri{flex:1 1 100%;min-height:50px;font-size:16px}
+  .bctrl .btn.sec{flex:1 1 0}
+  body:has(.arena) .top{padding:10px 0}
   .namebox .btn{flex:1 1 100%}
   @keyframes vt-out-l{to{opacity:0;transform:translateX(-32px)}}
   @keyframes vt-in-r{from{opacity:0;transform:translateX(40px)}}
   @keyframes vt-out-r{to{opacity:0;transform:translateX(32px)}}
   @keyframes vt-in-l{from{opacity:0;transform:translateX(-40px)}}
 }
+@media(max-width:350px){.dots .dot{width:24px;height:24px;font-size:9px}.dots{gap:4px}}
 /* Reduced motion: OS setting or the footer toggle. End states are kept, movement is removed. */
 .rm{--dur-fast:0ms;--dur-med:0ms;--dur-slow:0ms;--dur-count:0ms}
 .rm *,.rm *::before,.rm *::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
@@ -16166,15 +16195,28 @@ const warm = s => { if (!s) return; if (s.artwork_url) new Image().src = s.artwo
    Backend's createSnippetPlayer() can replace the <audio> branch.
 */
 const Player = {
-  ctx: null, out: null, audio: null, id: null, t0: 0, dur: SNIPPET_S, raf: 0, timer: 0, onEnd: null,
+  ctx: null, out: null, audio: null, el: null, unlocked: false, id: null, t0: 0, dur: SNIPPET_S, raf: 0, timer: 0, onEnd: null,
+  /* One audio element for every snippet. Phones (iOS Safari especially) only let a page start sound from inside a tap,
+     so the element is "unlocked" with a silent blip on the first touch, click or key press. After that, snippets that
+     start a moment later (autoplay after Next, a swipe, the battle winner) are allowed to play. */
+  element() { return this.el ||= Object.assign(new Audio(), { preload: 'auto' }); },
+  unlock() {
+    if (this.unlocked || this.audio) return;
+    this.unlocked = true;
+    const a = this.element();
+    a.src = 'data:audio/wav;base64,UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YToRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+    const p = a.play(); if (p) p.then(() => { if (!this.audio) a.pause(); }, () => { this.unlocked = false; });
+  },
   async play(song, onEnd) {
     this.stop();
     this.id = song.id; this.onEnd = onEnd || null;
     if (song.preview_url) {
-      const a = this.audio = new Audio(song.preview_url);
+      const a = this.audio = this.element();
+      a.onended = null; a.src = song.preview_url; a.currentTime = 0;
       a.volume = 0;
-      try { await a.play(); } catch { this.stop(); return; }
-      let v = 0; const f = setInterval(() => { v = Math.min(.8, v + .05); a.volume = v; if (v >= .8) clearInterval(f); }, 30);
+      try { await a.play(); } catch { if (this.audio === a) this.stop(); return; }
+      if (this.audio !== a || this.id !== song.id) return;   // another snippet took over while this one was starting
+      let v = 0; clearInterval(this.fade); const f = this.fade = setInterval(() => { v = Math.min(.8, v + .05); a.volume = v; if (v >= .8) clearInterval(f); }, 30);
       this.dur = Math.min(30, this.audio.duration || 30);
       this.t0 = performance.now() / 1000;
       this.audio.onended = () => this.finish();
@@ -16200,8 +16242,8 @@ const Player = {
   },
   finish() { const cb = this.onEnd; this.stop(); cb && cb(); },
   stop() {
-    clearTimeout(this.timer); cancelAnimationFrame(this.raf);
-    if (this.audio) { this.audio.pause(); this.audio = null; }
+    clearTimeout(this.timer); clearInterval(this.fade); cancelAnimationFrame(this.raf);
+    if (this.audio) { this.audio.onended = null; this.audio.pause(); this.audio = null; }
     if (this.out) { const o = this.out, c = this.ctx; try { o.gain.cancelScheduledValues(c.currentTime); o.gain.setTargetAtTime(0, c.currentTime, .04); setTimeout(() => o.disconnect(), 200); } catch { o.disconnect(); } this.out = null; }
     this.id = null; this.onEnd = null;
     this.sync();
@@ -16573,13 +16615,17 @@ function advance() {
   openYear(nxt >= 0 ? nxt : S.years.findIndex(y => !S.picks[y]));
 }
 
-/* swipe left on the stage = next song (touch only) */
+/* swipe left on the stage = next song (touch only). Uses touchend, which every phone browser counts as a tap,
+   so the next snippet autoplays exactly as it does after pressing Next song. */
 let swipe = null;
-document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.target.closest('.stage')) swipe = { x: e.clientX, y: e.clientY }; });
-document.addEventListener('pointerup', e => {
-  if (!swipe) return; const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe = null;
-  const b = $('#nextBtn'); if (dx < -60 && Math.abs(dy) < 50 && b && !b.disabled) b.click();
+document.addEventListener('touchstart', e => { const t = e.touches[0]; swipe = e.touches.length === 1 && e.target.closest('.stage') ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+document.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipe) return; const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y; swipe = null;
+  const b = $('#nextBtn'); if (dx < -60 && Math.abs(dy) < 50 && b && !b.disabled) { Player.unlock(); b.click(); }
 });
+/* the first tap, click or key press anywhere unlocks audio for later autoplay (see Player.unlock) */
+['touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, () => Player.unlock(), { capture: true, passive: true }));
 
 /* Deck complete: save it under an automatic player tag and go straight to matchmaking (no name step). */
 async function saveAndBattle() {
@@ -16624,7 +16670,7 @@ async function battle() {
   <h1 class="sr">Battle against ${S.battle.tour ? esc(S.battle.opponent) : 'another deck'}</h1>
   <div class="arena" id="arena"></div>
   <div class="dots" id="dots"></div>
-  <div class="ctrl">
+  <div class="ctrl bctrl">
     <button class="btn pri" id="goBtn" data-act="reveal">Reveal ${statSource === "lastfm" ? "plays" : "scores"}</button>
     <button class="btn sec" id="autoBtn" data-act="auto">Auto-play rounds</button>
     <button class="btn sec" data-act="skip">Skip to result</button>
@@ -16646,12 +16692,12 @@ function drawRound() {
   const i = S.round, rd = S.battle.rounds[i], me = { year: rd.year, ...rd.you, ...S.picks[rd.year] }, them = { ...rd.them, year: rd.year };
   $('#arena').innerHTML = `
     <div class="side me" id="meSide"><span class="lbl">You</span>
-      <div class="flip mine" id="flipMe"><div class="inner"><div class="back">${cardBack}</div><div class="front">${card(me)}</div></div></div>
-      ${playBtn(me)}${playsBox('pMe')}</div>
+      <div class="cw"><div class="flip mine" id="flipMe"><div class="inner"><div class="back">${cardBack}</div><div class="front">${card(me)}</div></div></div>
+      ${playBtn(me)}</div>${playsBox('pMe')}</div>
     <div class="vs" id="vs"><div class="y">${rd.year}</div><div class="v">VS</div></div>
     <div class="side them" id="themSide"><span class="lbl">${esc(oppLabel())}</span>
-      <div class="flip" id="flip"><div class="inner"><div class="back">${cardBack}</div><div class="front">${card(them)}</div></div></div>
-      ${playBtn(them)}${playsBox('pThem')}</div>`;
+      <div class="cw"><div class="flip" id="flip"><div class="inner"><div class="back">${cardBack}</div><div class="front">${card(them)}</div></div></div>
+      ${playBtn(them)}</div>${playsBox('pThem')}</div>`;
   // both cards are dealt face down, then both turn over: songs are known before the reveal, only the numbers wait
   anim($('#meSide'), [{ opacity: 0, transform: 'translateX(-80px) rotate(-8deg)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: EASE_OUT });
   anim($('#themSide'), [{ opacity: 0, transform: 'translateX(80px) rotate(8deg)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 80, easing: EASE_OUT, fill: 'backwards' });
