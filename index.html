@@ -779,6 +779,8 @@ const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const fmt = n => n.toLocaleString('en-GB');
+/* Compact play counts for the pick reveal: 3 significant figures, K / M (e.g. 950, 9.74K, 820K, 3.9M, 245M). */
+const kfmt = n => { n = Math.round(n); const a = Math.abs(n); if (a < 1000) return String(n); const [d, u] = a < 1e6 ? [1e3, 'K'] : a < 1e9 ? [1e6, 'M'] : [1e9, 'B']; let v = +(n / d).toPrecision(3); if (Math.abs(v) >= 1000 && u !== 'B') return kfmt(Math.sign(n) * (a < 1e6 ? 1e6 : 1e9)); return v + u; };
 const short = n => statSource === 'chart' ? fmt(n) : n >= 1e9 ? (n / 1e9).toFixed(2) + 'bn' : (n / 1e6).toFixed(1) + 'm';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const store = {
@@ -16441,7 +16443,7 @@ async function pickSong(id, el, how = {}) {
    total over the same REVEAL_MS, so all ten start and land together; a translucent bar over each cover rises in step
    to plays ÷ the hand's biggest song. Plays come from the server (Last.fm,
    kept fresh by the sync job) and are only released once the pick is made; practice/offline falls back to the chart score. ---- */
-const REVEAL_MS = 3400;
+const REVEAL_MS = 3000;
 /* Desktop: size the ten tiles so both rows (including the play counts that appear after a pick) fit without scrolling. */
 function fitGrid(toTop) {
   const g = $('.pickgrid'); if (!g) return;
@@ -16471,7 +16473,7 @@ async function handStats(list, pickId) {
   return { src: 'chart', v: await pool(list, 4, chartScore) };
 }
 function countUp(els, vals, max, bars = []) {
-  const known = k => vals[k] != null, set = (k, v) => { els[k].textContent = fmt(Math.round(v)); };
+  const known = k => vals[k] != null, set = (k, v) => { els[k].textContent = kfmt(v); };
   const fill = (k, f) => { if (bars[k]) bars[k].style.height = (known(k) ? (vals[k] / max) * f * 100 : 0) + '%'; };
   const land = () => vals.forEach((v, k) => { fill(k, 1); if (!known(k)) return; set(k, v); const tile = els[k].closest('.tile'); tile?.classList.add('counted'); });
   const D = ms(REVEAL_MS);
@@ -16529,12 +16531,12 @@ async function pickReveal(s, byChat) {
   } else if (rank === 1) {
     const second = num(order.find(k => num(k) < num(mine)) ?? mine);
     head = byChat ? 'Chat nailed it. Top of the ten.' : 'Nailed it. Top of the ten.';
-    sub = num(mine) > second ? `${fmt(num(mine) - second)} more ${pts} than the next best.` : 'The biggest song in the hand.';
+    sub = num(mine) > second ? `${kfmt(num(mine) - second)} more ${pts} than the next best.` : 'The biggest song in the hand.';
   } else {
     const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
     head = `${byChat ? 'Chat’s' : 'Your'} pick came ${nth(rank)} of ${list.length}.`;
     const ratio = num(mine) ? num(top) / num(mine) : 99, big = ratio >= 1.5;
-    sub = `${list[top].title} had ${big ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + '× the ' + label + ' of ' + (byChat ? 'chat’s pick' : 'yours') : fmt(num(top) - num(mine)) + ' more ' + pts}.`;
+    sub = `${list[top].title} had ${big ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + '× the ' + label + ' of ' + (byChat ? 'chat’s pick' : 'yours') : kfmt(num(top) - num(mine)) + ' more ' + pts}.`;
   }
   $('#rvHead').textContent = head; $('#rvSub').textContent = sub;
   announce(`${head} ${sub}`);
