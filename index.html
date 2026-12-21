@@ -16466,7 +16466,7 @@ async function openYear(i, dir) {
     ${S.lobby ? '' : `<label class="toggle"><input type="checkbox" id="autoplay" ${S.autoplay ? 'checked' : ''}> Play each snippet as it arrives</label>`}
   </div>
   <div id="stageBox"></div>
-  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: () => { if (S.lobby?.opened.has(year)) S.shown = S.songs.length; reveal(); if (S.daily) Daily.clockRun(); } });   // lobby: clock already running for this year, straight to the ten
+  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: () => { if (S.lobby?.opened.has(year) || S.daily?.cur?.started) S.shown = S.songs.length; reveal(); if (S.daily?.cur?.started) Daily.clockRun(); } });   // lobby: clock already running for this year, straight to the ten
 }
 
 async function reveal() {
@@ -16508,6 +16508,7 @@ async function reveal() {
     Player.sync();
     fitGrid(true);
     if (S.lobby && !picked) Tour.clockStart(y);   /* TOURNAMENT hook: the lobby pick timer starts once all ten are out */
+    if (S.daily && !picked) Daily.clockStart();   /* DAILY hook: so does the Daily Decade clock */
     if (voting) { Vote.paint(); Vote.tick(); announce(`Chat vote open for ${STREAM.secs} seconds. Type 1 to ${S.songs.length}.`); }
     return;
   }
@@ -16521,8 +16522,9 @@ async function reveal() {
       <p class="count">Song ${S.shown} of ${SONGS_PER_YEAR}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></p>
       <div class="song-t">${words(s.title)}</div>
       <div class="song-a">${esc(s.artist)}</div>
-      <div class="actions">${playBtn(s, true)}${S.lobby ? '' : `<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button>`}</div>
+      <div class="actions">${playBtn(s, true)}${S.lobby || S.daily ? '' : `<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button>`}</div>
       ${s.external_url ? `<a class="link small" href="${esc(s.external_url)}" target="_blank" rel="noopener">Listen on ${esc(s.external_label || 'Apple Music')}</a>` : '<span class="small" style="color:var(--ink-muted)">No preview found for this one</span>'}
+      ${S.daily ? '<p class="chatnote">Picking opens once all ten are out, and so does your clock. Listen for as long as you like first.</p>' : ''}
       ${S.lobby ? '<p class="chatnote">Picking opens once all ten are out, and so does your pick timer. Each song moves on 10 seconds after its snippet ends.</p>' : ''}
       ${streaming() && !S.daily ? `<p class="chatnote">Chat votes once all ten are out. This is number <b>${S.shown}</b>.</p>` : ''}
       <div class="actions"><button class="btn sec next wait" style="--dwell:${ms(DWELL_MS)}ms" id="nextBtn" data-act="next" disabled><span class="fill"></span><span style="position:relative">${S.shown === SONGS_PER_YEAR ? 'See all ten' : 'Next song'}</span></button>${S.shown < SONGS_PER_YEAR ? '<button class="btn sec" data-act="seeall">See all ten</button>' : ''}<span class="swipe-hint">or swipe left</span></div>
@@ -16544,7 +16546,7 @@ function renderRows(newest) {
       ${cover(s)}
       <div class="tx"><b>${esc(s.title)}</b><span>${esc(s.artist)}</span></div>
       ${playBtn(s)}
-      ${S.lobby ? '' : `<button class="pk" data-act="pick" data-id="${esc(s.id)}">${picked && picked.id === s.id ? 'Picked' : 'Pick'}</button>`}
+      ${S.lobby || S.daily ? '' : `<button class="pk" data-act="pick" data-id="${esc(s.id)}">${picked && picked.id === s.id ? 'Picked' : 'Pick'}</button>`}
     </div>`).join('') || '<p class="muted small">Songs you have heard will collect here so you can compare them and pick the one with the most plays.</p>';
   Player.sync();
 }
@@ -16566,6 +16568,7 @@ function fly(from, to) {
 async function pickSong(id, el, how = {}) {
   const s = S.songs.find(x => x.id === id); if (!s || S.busy) return;
   if (S.lobby && Tour.clock?.year !== S.years[S.yi]) return;     // lobby: picks only count once the year's clock is running
+  if (S.daily && !S.daily.cur?.started) return;                  // Daily Decade: the same, from the all-ten grid
   if (Vote.active && !how.chat) return;      // chat is choosing this one
   S.busy = true; Vote.stop();
   $$('#stageBox button, #rows button').forEach(b => b.disabled = true);   // no more Next / Pick until the next year opens
@@ -17923,8 +17926,9 @@ addEventListener('hashchange', () => { if (LEGAL_HASH.test(location.hash)) legal
 
 /* ================= DAILY DECADE =================
    One shared hand a day for every player (new at midnight UK time): ten mystery years, two from each decade
-   1980s–2020s, in a random order. A year and its ten songs come from the server only when the player opens it,
-   and that year's clock starts then (server time; up to 4s of snippet loading is taken off).
+   1980s–2020s, in a random order. A year and its ten songs come from the server only when the player opens it.
+   That year's clock starts once all ten are out (the all-ten grid calls daily_clock; migration 012), and picking
+   opens then too, like lobby drafts.
    Scored on the server (backend migration 011): accuracy by the pick's rank in its hand by Last.fm plays
    (100, 70, 50, 35, 25, 15, 10, 5, 2, 0) plus up to 25 for speed, scaled by accuracy, so a fast wrong pick earns
    nothing: 25 x accuracy/100 x 60s / (60s + time). Max 1,250 a day. The results screen shows where the player sits
@@ -17960,7 +17964,7 @@ const Daily = {
     let st; try { st = await this.state(); } catch (e) { return this.fail(e.message); }
     if (st.finished) return this.results(st);
     this.st = st;
-    const done = st.picks.filter(p => p.song).length, running = st.picks.some(p => !p.song);
+    const done = st.picks.filter(p => p.song).length, running = st.picks.some(p => !p.song && p.elapsed_ms != null);
     show(`
     <div class="bar"><button class="link" data-act="home">Home</button></div>
     <section class="dintro">
@@ -17969,7 +17973,7 @@ const Daily = {
       <p class="lede muted">Today's ten years come from the 1980s to the 2020s, two from each decade, in a random order. You only find out which year it is when you open it. Every player gets the same ten songs for each year. Pick the one you think has the most plays.</p>
       <div class="drules">
         <div><span class="k">1</span><b>Accuracy first</b><span class="muted">Up to 100 points a year. The most-played song in the ten scores 100, the 2nd 70, the 3rd 50, then 35, 25, 15, 10, 5, 2 and 0.</span></div>
-        <div><span class="k">2</span><b>Then speed</b><span class="muted">Up to 25 bonus points a year for deciding fast. Each year's clock starts when it opens. A wrong pick gets less of the bonus, and the 10th-best gets none.</span></div>
+        <div><span class="k">2</span><b>Then speed</b><span class="muted">Up to 25 bonus points a year for deciding fast. Listen to the ten songs first: each year's clock starts once all ten are out. A wrong pick gets less of the bonus, and the 10th-best gets none.</span></div>
         <div><span class="k">3</span><b>See where you stack up</b><span class="muted">Your score lands on today's curve of every player, so you can see if you're in the top 10%, the middle, or the bottom 10%.</span></div>
       </div>
       <div class="actions"><button class="btn pri" data-act="daily-go">${st.started ? `Carry on from year ${done + 1} of ${st.n}` : 'Start today\'s Daily Decade'}</button></div>
@@ -18003,18 +18007,31 @@ const Daily = {
     if (S.daily !== d) return;
     S.years[i] = r.year;
     if (r.song) { S.picks[r.year] = { ...songOf(r.song), ...(cache.get('m:' + r.song) || {}) }; return this.advance(); }   // already picked (another tab)
-    const t0 = performance.now(), list = await handList(r.songs || []);
+    const list = await handList(r.songs || []);
     if (S.daily !== d) return;
-    const load = performance.now() - t0;
-    d.cur = { idx: i, year: r.year, t0, base: r.elapsed_ms || 0, load: Math.min(load, 4000), loadMs: Math.round(load) };
+    const started = r.elapsed_ms != null;     // reopened after the clock started: straight back to the all-ten grid
+    d.cur = { idx: i, year: r.year, t0: performance.now(), base: r.elapsed_ms || 0, started, clockP: Promise.resolve() };
+    if (started) S.shown = list.length;
     const p = Promise.resolve(list); p.ready = true; yearCache.set(r.year, p);
     openYear(i, 'next');
   },
+  /* all ten are out: the server starts this year's clock (shown at once, corrected when the server answers) */
+  clockStart() {
+    const c = S.daily?.cur; if (!c || c.started) return;
+    c.started = true; c.t0 = performance.now(); c.base = 0;
+    c.clockP = (async () => {
+      for (let t = 0; t < 4; t++) {
+        try { const r = await Live.rpc('daily_clock', { p_day: S.daily.day, p_idx: c.idx }); c.base = r.elapsed_ms || 0; c.t0 = performance.now(); return; }
+        catch (e) { console.warn('daily_clock', e); await wait(800); }
+      }
+    })();
+    this.clockRun();
+  },
   barHtml(i) {
     const d = S.daily;
-    return `<button class="link" data-act="home">Home</button><span class="small muted">Daily Decade #${d.number} · year ${i + 1} of ${d.n}</span><span class="dclock" id="dclock" title="Time on this year" aria-label="Time on this year">0:00</span>`;
+    return `<button class="link" data-act="home">Home</button><span class="small muted">Daily Decade #${d.number} · year ${i + 1} of ${d.n}</span><span class="dclock" id="dclock" title="Starts once all ten songs are out" aria-label="Time on this year, starts once all ten songs are out">0:00</span>`;
   },
-  elapsed() { const c = S.daily?.cur; return c ? Math.max(0, c.base + performance.now() - c.t0 - c.load) : 0; },
+  elapsed() { const c = S.daily?.cur; return c?.started ? Math.max(0, c.base + performance.now() - c.t0) : 0; },
   clockRun() {
     this.clockStop();
     const tick = () => {
@@ -18032,7 +18049,7 @@ const Daily = {
     const el = $('#dclock'); if (el) el.textContent = mmss(this.elapsed());
     d.pending = (async () => {
       for (let t = 0; ; t++) {
-        try { return await Live.rpc('daily_pick', { p_day: d.day, p_idx: c.idx, p_song: s.id, p_load_ms: c.loadMs }); }
+        try { await c.clockP; return await Live.rpc('daily_pick', { p_day: d.day, p_idx: c.idx, p_song: s.id, p_load_ms: 0 }); }
         catch (e) { if (t >= 2 || /isn't in|open the year/i.test(e.message)) throw e; await wait(800); }
       }
     })();
