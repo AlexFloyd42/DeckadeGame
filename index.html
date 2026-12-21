@@ -706,6 +706,73 @@ footer .flinks .link:hover{color:var(--ink)}
 .legal .actions{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
 /* === /LEGAL PAGES ======================================================= */
 
+/* === DAILY DECADE ======================================================= */
+.btn.daily{background:var(--gold);color:#14110F;box-shadow:0 6px 20px -6px rgba(255,194,51,.55)}
+.btn.daily .dmark{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#14110F;color:var(--gold);font:800 13px/1 var(--font-mono)}
+.btn.daily small{font:600 12px var(--font-mono);opacity:.75}
+.btn.daily small:empty{display:none}
+.btn.daily.done{background:var(--surface-raised);color:var(--ink);box-shadow:inset 0 0 0 2px var(--gold)}
+.btn.daily.done .dmark{background:var(--gold);color:#14110F}
+.hero .dailynote{font-size:14px;margin-top:12px;animation:rise var(--dur-slow) var(--ease-out) .95s both}
+.dclock{margin-left:auto;font:800 18px/1 var(--font-mono);padding:8px 12px;border-radius:99px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--line);min-width:64px;text-align:center}
+.dclock.slow{color:var(--gold)}
+.dpts{margin-top:6px;font-size:15px}.dpts b{color:var(--gold);font:800 18px var(--font-mono)}
+.dintro{max-width:760px;padding:10px 0 40px}
+.dintro h1{margin-top:10px}
+.dintro .lede{font-size:18px;margin-top:14px}
+.drules{display:grid;gap:12px;margin:24px 0}
+.drules>div{display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 12px;background:var(--surface-raised);border-radius:16px;padding:14px 16px}
+.drules .k{grid-row:span 2;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#14110F;font:800 15px var(--font-mono)}
+.drules b{font-size:17px}
+.dintro .actions{margin-bottom:10px}
+.dres{padding:6px 0 40px}
+.dtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:end}
+.dscore{display:flex;align-items:baseline;gap:10px;margin-top:8px}
+.dscore b{font:800 clamp(56px,9vw,96px)/1 var(--font-mono);color:var(--gold)}
+.dscore span{font:600 22px var(--font-mono);color:var(--ink-muted)}
+.dsplit{margin-top:8px}
+.dplace h2{font-size:clamp(26px,3.4vw,36px);margin-top:8px}
+.dplace p{margin-top:6px}
+.dband{display:inline-block;padding:4px 12px;border-radius:99px;background:var(--gold);color:#14110F;font:800 13px var(--font-mono);text-transform:uppercase;letter-spacing:.04em}
+.dcurve{margin:22px 0 18px;background:var(--surface-raised);border-radius:20px;padding:12px 12px 10px}
+.dcurve svg{display:block;width:100%;height:auto;overflow:visible}
+.dcurve .all{fill:rgba(246,239,227,.07)}
+.dcurve .ln{fill:none;stroke:var(--ink-muted);stroke-width:2}
+.dcurve .tk{stroke:var(--line);stroke-dasharray:4 4}
+.dcurve .tkl,.dcurve .ax{fill:var(--ink-muted);font:600 11px var(--font-mono)}
+.dcurve .me{stroke:var(--gold);stroke-width:2}
+.dcurve .dotme{fill:var(--gold);stroke:#14110F;stroke-width:3}
+.dcurve .mel{fill:var(--ink);font:800 14px var(--font-mono)}
+.dcurve figcaption{padding:4px 4px 0}
+.dcurve .beat{animation:dcIn 1.1s var(--ease-out) both}
+@keyframes dcIn{from{opacity:0}to{opacity:1}}
+#dnext{margin-top:12px;font-family:var(--font-mono)}
+.drows{display:grid;gap:8px}
+.drow{display:grid;grid-template-columns:52px 52px minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--surface-raised);border-radius:14px;padding:8px 12px 8px 8px;border-left:4px solid var(--line)}
+.drow .cover{width:52px;height:52px}
+.drow .yr{font:800 15px var(--font-mono)}
+.drow .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .tx span{font-size:13px;color:var(--ink-muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .rk{font:700 13px var(--font-mono);color:var(--ink-muted);white-space:nowrap}
+.drow .pt{display:grid;justify-items:end;font-family:var(--font-mono)}.drow .pt b{font-size:18px}.drow .pt small{font-size:11px;color:var(--ink-muted)}
+.drow.r1{border-left-color:#3FBF6A}.drow.r2{border-left-color:var(--gold)}.drow.r3{border-left-color:#FF9A3C}.drow.r4{border-left-color:#E5484D}
+.drow.r1 .rk{color:#3FBF6A}
+@media (max-width:759px){
+  .hero .actions{flex-wrap:wrap}
+  .hero .actions .btn.daily{flex:1 1 auto}
+    .hero .dailynote{font-size:13px;margin-top:8px}
+  .dtop{grid-template-columns:minmax(0,1fr);gap:10px}
+  .dintro .lede{font-size:15px}
+  .drules>div{padding:12px}
+  .dclock{font-size:15px;padding:6px 10px;min-width:54px}
+  .drow{grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px}
+  .drow .cover{width:44px;height:44px;grid-row:span 2}
+  .drow .yr{grid-column:2;font-size:12px;color:var(--ink-muted)}
+  .drow .tx{grid-column:2}
+  .drow .rk{grid-column:3;grid-row:1;justify-self:end}
+  .drow .pt{grid-column:3;grid-row:2}
+}
+/* === /DAILY DECADE ====================================================== */
 /* === PHONES ONLY (max 759px): fit each screen's key content in the first view. Desktop rules are untouched. === */
 @media (max-width:759px){
   /* home: compact hero, seven decades in a 4-up grid */
@@ -16314,6 +16381,7 @@ function watchReveals() {
 /* ================= HOME ================= */
 async function home(dir = 'back') {
   Tour.clear();   /* TOURNAMENT hook */
+  Daily.leave();   /* DAILY hook */
   const decs = await Data.getDecades();
   // Hero fan: three real, instantly recognisable songs with their real sleeves, a different trio each visit.
   const HERO = ['1985-0', '1995-0', '1977-1', '1982-0', '1991-0', '2003-0', '1975-0', '1967-0', '2013-0'];
@@ -16323,7 +16391,8 @@ async function home(dir = 'back') {
     <div>
       <h1>${words('Pick a decade. Build a deck. Win on plays.')}</h1>
       <p class="muted lede">For every year of a decade, spot the song you think has the most plays. One card per year. Then your deck takes on another player's, year against year, and the song with more plays takes the round.</p>
-      <div class="actions"><a class="btn pri" href="#decades" data-act="jump">Choose a decade</a><button class="btn sec" data-act="tour-hub">Tournament mode</button></div>
+      <div class="actions"><a class="btn pri" href="#decades" data-act="jump">Choose a decade</a><button class="btn daily" id="dailyBtn" data-act="daily"><span class="dmark" aria-hidden="true">D</span>Daily Decade<small id="dailyTag"></small></button></div>
+      <p class="small muted dailynote">Playing with friends? Try <button class="link" data-act="tour-hub">Tournament mode</button>.</p>
     </div>
     <div class="fan" id="heroFan" aria-hidden="true"></div>
   </section>
@@ -16341,6 +16410,7 @@ async function home(dir = 'back') {
     <div class="step" data-reveal style="--i:2"><span class="k">3</span><h3>Battle a saved deck</h3><p class="muted">You face a random deck from the same decade. More plays wins the year; most years wins the match.</p></div>
   </div>`, { dir });
   // all three sleeves in one Apple lookup, then resolve() reads them from the cache; cards appear once their real artwork is in
+  Daily.tag();   /* DAILY hook: today's status on the hero button */
   itunesLookup(sample).catch(() => {}).then(() => Promise.all(sample.map(resolve))).then(ms => {
     const fan = $('#heroFan'); if (!fan) return;
     fan.innerHTML = ms.filter(m => m.artwork_url).map((s, i) => card(s, '<b>? plays</b>', ` style="--i:${i}"`)).join('');
@@ -16365,6 +16435,7 @@ document.addEventListener('pointerout', e => { const el = e.target.closest?.('.d
 
 /* ================= DRAFT ================= */
 function startDecade(d, btn) {
+  Daily.leave();   /* DAILY hook */
   S.decade = d; S.years = YEARS(d);
   S.picks = {}; S.editing = false; S.deckId = null;
   yearCache.clear();                         // fresh songs for every new deck
@@ -16381,12 +16452,13 @@ async function openYear(i, dir) {
   if (!yearCache.get(year)?.ready) show(`<div class="finding"><div class="vinyl" aria-hidden="true"></div><p class="count">Loading</p><h2>Fetching ${year}<span class="dots3" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></h2></div>`);
   try { S.songs = await yearSongs(year); }
   catch { return show(`<div class="finding"><p class="count">Can't reach the music services</p><h2>Couldn't load ${year}</h2><p class="muted">Check your connection, then try again.</p><div class="actions" style="justify-content:center;margin-top:16px"><button class="btn pri" data-act="retryyear" data-i="${i}">Try again</button><button class="btn sec" data-act="home">All decades</button></div></div>`); }
-  const next = S.years[i + 1]; if (next) (S.songs.full || Promise.resolve()).then(() => yearSongs(next));   // this year first, then fetch ahead
-  const pills = S.years.map((y, k) => `<button class="ypill${S.picks[y] ? ' done' : ''}${k === i ? ' cur' : ''}" data-act="year" data-i="${k}" ${k === i ? '' : 'disabled'} aria-label="${y}${S.picks[y] ? ', picked and locked' : ''}"${k === i ? ' aria-current="step"' : ''}>${y}</button>`).join('');
+  const next = S.years[i + 1]; if (next && !S.daily) (S.songs.full || Promise.resolve()).then(() => yearSongs(next));   // this year first, then fetch ahead
+  const yl = y => typeof y === 'number' ? y : '?';   // DAILY hook: years stay hidden until they're opened
+  const pills = S.years.map((y, k) => `<button class="ypill${S.picks[y] ? ' done' : ''}${k === i ? ' cur' : ''}" data-act="year" data-i="${k}" ${k === i ? '' : 'disabled'} aria-label="${typeof y === 'number' ? y : 'Mystery year ' + (k + 1)}${S.picks[y] ? ', picked and locked' : ''}"${k === i ? ' aria-current="step"' : ''}>${yl(y)}</button>`).join('');
   const digits = [...String(year)].map((c, k) => `<span class="dg${prevYear && prevYear[k] !== c ? ' roll' : ''}" style="--k:${k}">${c}</span>`).join('');
   show(`
   <div class="bar">
-    ${S.lobby ? `<button class="link" data-act="tour-hub">Tournaments</button><span class="small muted">Lobby ${esc(S.lobby.code)} draft</span>` : '<button class="link" data-act="home">All decades</button>'}
+    ${S.lobby ? `<button class="link" data-act="tour-hub">Tournaments</button><span class="small muted">Lobby ${esc(S.lobby.code)} draft</span>` : S.daily ? Daily.barHtml(i) : '<button class="link" data-act="home">All decades</button>'}
     <div class="years" role="group" aria-label="Years">${pills}</div>
   </div>
   <div class="draft-head">
@@ -16394,7 +16466,7 @@ async function openYear(i, dir) {
     ${S.lobby ? '' : `<label class="toggle"><input type="checkbox" id="autoplay" ${S.autoplay ? 'checked' : ''}> Play each snippet as it arrives</label>`}
   </div>
   <div id="stageBox"></div>
-  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: () => { if (S.lobby?.opened.has(year)) S.shown = S.songs.length; reveal(); } });   // lobby: clock already running for this year, straight to the ten
+  <section class="list"><h3>Heard so far</h3><div class="rows" id="rows"></div></section>`, { dir, then: () => { if (S.lobby?.opened.has(year)) S.shown = S.songs.length; reveal(); if (S.daily) Daily.clockRun(); } });   // lobby: clock already running for this year, straight to the ten
 }
 
 async function reveal() {
@@ -16414,7 +16486,7 @@ async function reveal() {
   const picked = S.picks[S.years[S.yi]];
   if (!s) {
     const y = S.years[S.yi];
-    const sm = streaming() && !picked;                      // streamer mode: chat votes on the ten
+    const sm = streaming() && !picked && !S.daily;          // streamer mode: chat votes on the ten (not in the Daily Decade)
     if (sm && !S.songs.voted && !Vote.active && Twitch.state === 'live') Vote.start(S.songs);
     const voting = sm && Vote.active && Vote.list === S.songs;
     const why = { none: 'No votes came in.', cancelled: 'You cancelled the chat vote.', stopped: 'The chat vote was stopped.' }[S.songs.voted];
@@ -16452,7 +16524,7 @@ async function reveal() {
       <div class="actions">${playBtn(s, true)}${S.lobby ? '' : `<button class="btn pri" data-act="pick" data-id="${esc(s.id)}">Pick song</button>`}</div>
       ${s.external_url ? `<a class="link small" href="${esc(s.external_url)}" target="_blank" rel="noopener">Listen on ${esc(s.external_label || 'Apple Music')}</a>` : '<span class="small" style="color:var(--ink-muted)">No preview found for this one</span>'}
       ${S.lobby ? '<p class="chatnote">Picking opens once all ten are out, and so does your pick timer. Each song moves on 10 seconds after its snippet ends.</p>' : ''}
-      ${streaming() ? `<p class="chatnote">Chat votes once all ten are out. This is number <b>${S.shown}</b>.</p>` : ''}
+      ${streaming() && !S.daily ? `<p class="chatnote">Chat votes once all ten are out. This is number <b>${S.shown}</b>.</p>` : ''}
       <div class="actions"><button class="btn sec next wait" style="--dwell:${ms(DWELL_MS)}ms" id="nextBtn" data-act="next" disabled><span class="fill"></span><span style="position:relative">${S.shown === SONGS_PER_YEAR ? 'See all ten' : 'Next song'}</span></button>${S.shown < SONGS_PER_YEAR ? '<button class="btn sec" data-act="seeall">See all ten</button>' : ''}<span class="swipe-hint">or swipe left</span></div>
     </div>
   </div>`;
@@ -16499,7 +16571,7 @@ async function pickSong(id, el, how = {}) {
   $$('#stageBox button, #rows button').forEach(b => b.disabled = true);   // no more Next / Pick until the next year opens
   S.picks[S.years[S.yi]] = s;
   Player.stop(); clearTimers();
-  const sent = S.lobby ? Tour.clockPick(S.years[S.yi], s) : null;   /* TOURNAMENT hook: lobby pick is timed on the server */
+  const sent = S.lobby ? Tour.clockPick(S.years[S.yi], s) : S.daily ? Daily.pick(s) : null;   /* TOURNAMENT + DAILY hooks: the pick is timed on the server */
   buzz(12);
   const from = el?.closest('.row, .tile')?.querySelector('.cover') || $('.stage .sleeve .cover');
   const pill = $(`.ypill[data-i="${S.yi}"]`);
@@ -16536,6 +16608,7 @@ function fitGrid(toTop) {
 let fitRaf = 0;
 addEventListener('resize', () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => fitGrid()); });
 async function handStats(list, pickId) {
+  if (S.daily?.pending) { const r = await S.daily.pending; return { src: 'lastfm', v: list.map(x => r.plays?.[x.id] ?? null) }; }   /* DAILY hook */
   await (list.full || Promise.resolve());
   await Live.start();
   if (Live.on) {
@@ -16571,7 +16644,7 @@ async function pickReveal(s, byChat) {
   if (!box.isConnected || S.songs !== list) return;
   if (!box.querySelector('.pickgrid')) { S.shown = list.length; await reveal(); if (!box.isConnected) return; }
   else if (scrollY > 0) scrollTo({ top: 0, behavior: still() ? 'instant' : 'smooth' });   // picked early: bring up the all-ten grid
-  const goLabel = last ? (S.lobby ? 'Finish your draft' : S.tourNext ? 'Use this deck' : 'Battle with this deck') : 'Next year';
+  const goLabel = last ? (S.daily ? 'See your score' : S.lobby ? 'Finish your draft' : S.tourNext ? 'Use this deck' : 'Battle with this deck') : 'Next year';
   const mine = list.findIndex(x => x.id === s.id), who = byChat ? 'Chat' : 'You';
   const st0 = handStats(list, s.id);
   box.querySelector('.pickhead').innerHTML = `<div><h2 id="rvHead">Counting the plays…</h2><p id="rvSub">${who} picked ${esc(s.title)}.</p></div>
@@ -16613,6 +16686,7 @@ async function pickReveal(s, byChat) {
     sub = `${list[top].title} had ${big ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + '× the ' + label + ' of ' + (byChat ? 'chat’s pick' : 'yours') : kfmt(num(top) - num(mine)) + ' more ' + pts}.`;
   }
   $('#rvHead').textContent = head; $('#rvSub').textContent = sub;
+  if (S.daily) Daily.points();   /* DAILY hook: this year's score */
   announce(`${head} ${sub}`);
   buzz(rank === 1 && !flat ? [20, 40, 30] : 15);
   go.disabled = false; go.focus({ preventScroll: true });
@@ -16622,6 +16696,7 @@ async function pickReveal(s, byChat) {
   }
 }
 function advance() {
+  if (S.daily) return Daily.advance();   /* DAILY hook */
   if (S.lobby && S.years.every(y => S.picks[y])) return Tour.draftFinished();   /* TOURNAMENT hook */
   if (S.years.every(y => S.picks[y])) return saveAndBattle();
   const nxt = S.years.findIndex((y, k) => k > S.yi && !S.picks[y]);
@@ -17184,7 +17259,7 @@ const Tour = {
   stats() { return store.get('tourStats', { runs: 0, titles: 0, finals: 0 }); },
   bump(k) { const s = this.stats(); s[k] = (s[k] || 0) + 1; store.set('tourStats', s); },
   saveRun() { store.set('tourRun', this.run); },
-  clear() { S.tour = null; S.tourNext = null; this.unsub?.(); this.unsub = null; this.clockStop(); S.lobby = null; clearInterval(this.waitTimer); },
+  clear() { S.daily = null; Daily.clockStop(); S.tour = null; S.tourNext = null; this.unsub?.(); this.unsub = null; this.clockStop(); S.lobby = null; clearInterval(this.waitTimer); },
 
   /* ----- hub ----- */
   hub(dir = 'fwd') {
@@ -17780,7 +17855,7 @@ const LEGAL = {
 <h2>What we collect</h2>
 <ul>
 <li>An anonymous player ID, created when you open the game. There are no accounts, emails or passwords.</li>
-<li>Your decks, battle and tournament results, and any deck name or tournament username you choose.</li>
+<li>Your decks, battle and tournament results, your Daily Decade picks, times and scores, and any deck name or tournament username you choose.</li>
 <li>Technical data such as your IP address and browser type, which our service providers log when your browser contacts them.</li>
 </ul>
 <p>We count visits with a privacy-friendly statistics service that sets no cookies and doesn't identify you or follow you across sites. It records only things like the page visited, the referring site, browser type, screen size and country. We have no advertising or cross-site tracking. Deck names and usernames are visible to other players, so please don't put personal details in them.</p>
@@ -17846,6 +17921,238 @@ async function forgetBrowser(el) {
 }
 addEventListener('hashchange', () => { if (LEGAL_HASH.test(location.hash)) legal(location.hash.slice(1)); });
 
+/* ================= DAILY DECADE =================
+   One shared hand a day for every player (new at midnight UK time): ten mystery years, two from each decade
+   1980s–2020s, in a random order. A year and its ten songs come from the server only when the player opens it,
+   and that year's clock starts then (server time; up to 4s of snippet loading is taken off).
+   Scored on the server (backend migration 011): accuracy by the pick's rank in its hand by Last.fm plays
+   (100, 70, 50, 35, 25, 15, 10, 5, 2, 0) plus up to 25 for speed, scaled by accuracy, so a fast wrong pick earns
+   nothing: 25 x accuracy/100 x 60s / (60s + time). Max 1,250 a day. The results screen shows where the player sits
+   on today's score curve (percentiles), not a named leaderboard. Core hooks are marked "DAILY hook". */
+const DAILY_MAX = 1250;
+const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const Daily = {
+  st: null, iv: 0, iv2: 0,
+  state(day) { return Live.rpc('daily_state', { p_day: day || null }); },
+  leave() { this.clockStop(); clearInterval(this.iv2); S.daily = null; },
+  async tag() {
+    if (!(await Live.start())) return;      // the hero may still be mid-transition: look for the tag once the state is in
+    try {
+      const st = await this.state(), el = $('#dailyTag'); if (!el) return;
+      el.textContent = st.finished ? `#${st.number} · ${fmt(st.score)} pts` : st.started ? `#${st.number} · in progress` : `#${st.number}`;
+      $('#dailyBtn')?.classList.toggle('done', !!st.finished);
+    } catch {}
+  },
+  wait(title, line) {
+    show(`<div class="finding"><div class="vinyl" aria-hidden="true"></div><p class="count">${esc(line)}</p><h2>${esc(title)}<span class="dots3" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></h2></div>`);
+  },
+  fail(msg) {
+    this.clockStop(); S.daily = null;
+    show(`<div class="finding"><p class="count">Daily Decade</p><h2>That didn't load</h2><p class="muted">${esc(msg || 'Check your connection, then try again.')}</p>
+      <div class="actions" style="justify-content:center;margin-top:16px"><button class="btn pri" data-act="daily">Try again</button><button class="btn sec" data-act="home">Home</button></div></div>`);
+  },
+
+  /* ----- intro: rules, then start (or carry on) ----- */
+  async home(dir = 'fwd') {
+    Tour.clear(); this.leave();
+    this.wait('Daily Decade', 'Loading today');
+    if (!(await Live.start())) return this.fail('The Daily Decade needs the Deckade server, which isn\'t reachable right now. Every other mode still works.');
+    let st; try { st = await this.state(); } catch (e) { return this.fail(e.message); }
+    if (st.finished) return this.results(st);
+    this.st = st;
+    const done = st.picks.filter(p => p.song).length, running = st.picks.some(p => !p.song);
+    show(`
+    <div class="bar"><button class="link" data-act="home">Home</button></div>
+    <section class="dintro">
+      <p class="count">Daily Decade #${st.number} · new every midnight (UK)</p>
+      <h1>${words('Ten mystery years. One hand for everyone.')}</h1>
+      <p class="lede muted">Today's ten years come from the 1980s to the 2020s, two from each decade, in a random order. You only find out which year it is when you open it. Every player gets the same ten songs for each year. Pick the one you think has the most plays.</p>
+      <div class="drules">
+        <div><span class="k">1</span><b>Accuracy first</b><span class="muted">Up to 100 points a year. The most-played song in the ten scores 100, the 2nd 70, the 3rd 50, then 35, 25, 15, 10, 5, 2 and 0.</span></div>
+        <div><span class="k">2</span><b>Then speed</b><span class="muted">Up to 25 bonus points a year for deciding fast. Each year's clock starts when it opens. A wrong pick gets less of the bonus, and the 10th-best gets none.</span></div>
+        <div><span class="k">3</span><b>See where you stack up</b><span class="muted">Your score lands on today's curve of every player, so you can see if you're in the top 10%, the middle, or the bottom 10%.</span></div>
+      </div>
+      <div class="actions"><button class="btn pri" data-act="daily-go">${st.started ? `Carry on from year ${done + 1} of ${st.n}` : 'Start today\'s Daily Decade'}</button></div>
+      <p class="small muted">${running ? `Your clock for year ${done + 1} is already running.` : 'One go a day. Leaving part-way doesn\'t stop the clock.'}</p>
+    </section>`, { dir });
+  },
+  async begin(btn) {
+    if (btn) btn.disabled = true;
+    let st = this.st; if (!st) try { st = await this.state(); } catch (e) { return this.fail(e.message); }
+    this.st = null;
+    if (st.finished) return this.results(st);
+    Tour.clear();
+    const n = st.n || 10;
+    S.daily = { day: st.day, number: st.number, n, cur: null, pending: null, last: null };
+    Object.assign(S, { decade: null, lobby: null, editing: false, deckId: null, picks: {}, years: Array.from({ length: n }, (_, k) => 'q' + k) });
+    yearCache.clear();
+    for (const p of st.picks) { S.years[p.idx] = p.year; if (p.song) S.picks[p.year] = { ...songOf(p.song), ...(cache.get('m:' + p.song) || {}) }; }
+    this.open(S.years.findIndex(y => !S.picks[y]));
+  },
+  /* Opens year i: the server reveals the year and its ten songs and starts its clock. */
+  async open(i) {
+    const d = S.daily; if (!d) return;
+    if (i < 0) return this.results();
+    d.cur = null; d.pending = null; d.last = null;
+    this.wait(`Revealing year ${i + 1} of ${d.n}`, 'Daily Decade #' + d.number);
+    let r;
+    for (let tries = 0; !r; tries++) {
+      try { r = await Live.rpc('daily_open', { p_day: d.day, p_idx: i }); }
+      catch (e) { if (S.daily !== d) return; if (/closed|earlier/i.test(e.message) || tries >= 3) return this.fail(e.message); await wait(1000); }
+    }
+    if (S.daily !== d) return;
+    S.years[i] = r.year;
+    if (r.song) { S.picks[r.year] = { ...songOf(r.song), ...(cache.get('m:' + r.song) || {}) }; return this.advance(); }   // already picked (another tab)
+    const t0 = performance.now(), list = await handList(r.songs || []);
+    if (S.daily !== d) return;
+    const load = performance.now() - t0;
+    d.cur = { idx: i, year: r.year, t0, base: r.elapsed_ms || 0, load: Math.min(load, 4000), loadMs: Math.round(load) };
+    const p = Promise.resolve(list); p.ready = true; yearCache.set(r.year, p);
+    openYear(i, 'next');
+  },
+  barHtml(i) {
+    const d = S.daily;
+    return `<button class="link" data-act="home">Home</button><span class="small muted">Daily Decade #${d.number} · year ${i + 1} of ${d.n}</span><span class="dclock" id="dclock" title="Time on this year" aria-label="Time on this year">0:00</span>`;
+  },
+  elapsed() { const c = S.daily?.cur; return c ? Math.max(0, c.base + performance.now() - c.t0 - c.load) : 0; },
+  clockRun() {
+    this.clockStop();
+    const tick = () => {
+      const el = $('#dclock'), c = S.daily?.cur;
+      if (!el || !c || c.stopped) return this.clockStop();
+      const t = this.elapsed(); el.textContent = mmss(t); el.classList.toggle('slow', t > 60000);
+    };
+    tick(); this.iv = setInterval(tick, 250);
+  },
+  clockStop() { clearInterval(this.iv); this.iv = 0; },
+  /* The pick is timed and scored on the server. Resolves true once it counts. */
+  pick(s) {
+    const d = S.daily, c = d?.cur; if (!c) return Promise.resolve(false);
+    c.stopped = true; this.clockStop();
+    const el = $('#dclock'); if (el) el.textContent = mmss(this.elapsed());
+    d.pending = (async () => {
+      for (let t = 0; ; t++) {
+        try { return await Live.rpc('daily_pick', { p_day: d.day, p_idx: c.idx, p_song: s.id, p_load_ms: c.loadMs }); }
+        catch (e) { if (t >= 2 || /isn't in|open the year/i.test(e.message)) throw e; await wait(800); }
+      }
+    })();
+    return d.pending.then(r => {
+      if (r.song && r.song !== s.id) S.picks[c.year] = { ...songOf(r.song), ...(cache.get('m:' + r.song) || {}) };   // picked in another tab first
+      d.last = r; return true;
+    }, e => {
+      console.warn('daily_pick', e);
+      if (S.daily !== d) return false;
+      d.pending = null; delete S.picks[c.year]; c.stopped = false; S.busy = false;
+      $(`.ypill[data-i="${c.idx}"]`)?.classList.remove('done', 'got');
+      S.shown = S.songs.length; reveal(); this.clockRun();
+      announce('Your pick didn\'t save. Check your connection and pick again.');
+      return false;
+    });
+  },
+  /* after the play counts land: this year's points */
+  points() {
+    const r = S.daily?.last, sub = $('#rvSub'); if (!r || !sub) return;
+    sub.insertAdjacentHTML('afterend', `<p class="dpts"><b>+${r.points}</b> points <span class="muted">· ${r.acc} accuracy + ${r.speed} speed · ${dur(r.ms)}</span></p>`);
+  },
+  advance() {
+    const d = S.daily; if (!d) return;
+    d.cur = null; this.clockStop();
+    const i = S.years.findIndex(y => !S.picks[y]);
+    if (i < 0) return this.results();
+    this.open(i);
+  },
+
+  /* ----- results: score, today's curve, year by year, share ----- */
+  async results(st) {
+    const day = S.daily?.day || st?.day || null;
+    this.leave();
+    this.wait('Placing you on today\'s curve', 'Daily Decade');
+    let b; try { [b, st] = await Promise.all([Live.rpc('daily_board', { p_day: day }), st?.finished ? st : this.state(day)]); } catch (e) { return this.fail(e.message); }
+    const streak = this.streak(st.day), picks = [...st.picks].sort((x, y) => x.idx - y.idx);
+    const pct = +b.percentile, n = b.players;
+    const head = n <= 1 ? 'First to finish today' : pct >= 50 ? `Top ${Math.max(1, 100 - pct)}% today` : `Better than ${pct}% of today's players`;
+    const band = n <= 1 ? '' : pct >= 90 ? 'Top 10%' : pct <= 10 ? 'Bottom 10%' : pct >= 40 && pct <= 60 ? 'Right in the middle' : '';
+    const speed = b.score - b.acc;
+    const rows = picks.map(p => {
+      const s = { ...songOf(p.song), ...(cache.get('m:' + p.song) || {}) };
+      return `<div class="drow r${p.rank <= 1 ? 1 : p.rank <= 3 ? 2 : p.rank <= 6 ? 3 : 4}">${cover(s)}<span class="yr">${p.year}</span>
+        <div class="tx"><b>${esc(s.title || '')}</b><span>${esc(s.artist || '')}</span></div>
+        <span class="rk">${p.rank === 1 ? 'Top song' : nth(p.rank) + ' of 10'}</span><span class="pt"><b>${p.acc + p.speed}</b><small>${dur(p.ms)}</small></span></div>`;
+    }).join('');
+    show(`
+    <div class="bar"><button class="link" data-act="home">Home</button><span class="small muted">Daily Decade #${st.number}</span></div>
+    <section class="dres">
+      <div class="dtop">
+        <div>
+          <p class="count">Daily Decade #${st.number}${streak > 1 ? ` · ${streak}-day streak` : ''}</p>
+          <h1 class="dscore"><b>${fmt(b.score)}</b><span>/ ${fmt(DAILY_MAX)}</span></h1>
+          <p class="dsplit muted">${fmt(b.acc)} for accuracy + ${fmt(speed)} for speed · ${dur(b.total_ms)} deciding</p>
+        </div>
+        <div class="dplace">${band ? `<span class="dband">${band}</span>` : ''}<h2>${head}</h2>
+          <p class="muted">${n <= 1 ? 'Nobody else has finished yet. Check back later to see where you stack up.' : `${fmt(n)} players have finished today. Same score as ${b.same ? fmt(b.same) + ' other' + (b.same === 1 ? '' : 's') : 'nobody else'}.`}</p></div>
+      </div>
+      <figure class="dcurve">${this.curve(b)}<figcaption class="small muted">Today's scores, lowest on the left. The shaded part is everyone you beat.</figcaption></figure>
+      <div class="actions"><button class="btn pri" data-act="daily-share">Share your result</button><a class="btn sec" href="#decades" data-act="home">Build a decade deck</a></div>
+      <p class="small muted" id="dnext"></p>
+      <h2 class="band-title">Year by year</h2>
+      <div class="drows">${rows}</div>
+    </section>`, { dir: 'fwd' });
+    this.shareText = [`Deckade Daily Decade #${st.number}`, `${fmt(b.score)} / ${fmt(DAILY_MAX)}${n > 1 ? ' · ' + head.replace(' today', '').replace(" today's players", ' of players') : ''}`,
+      picks.map(p => p.rank <= 1 ? '🟩' : p.rank <= 3 ? '🟨' : p.rank <= 6 ? '🟧' : '🟥').join(''), `⏱ ${mmss(b.total_ms)}`, 'https://deckade.app/?daily'].join('\n');
+    announce(`Daily Decade score ${b.score} out of ${DAILY_MAX}. ${head}.`);
+    const ends = Date.now() + (+st.next_ms || 0);
+    const tick = () => { const el = $('#dnext'); if (!el) return clearInterval(this.iv2); const t = Math.max(0, ends - Date.now()) / 1000;
+      el.textContent = t ? `Next Daily Decade in ${Math.floor(t / 3600)}h ${String(Math.floor(t / 60) % 60).padStart(2, '0')}m ${String(Math.floor(t) % 60).padStart(2, '0')}s` : 'A new Daily Decade is out now.'; };
+    clearInterval(this.iv2); tick(); this.iv2 = setInterval(tick, 1000);
+    // fill in sleeves this browser hasn't cached (e.g. results opened on another device)
+    const miss = picks.filter(p => !cache.get('m:' + p.song)).map(p => songOf(p.song)).filter(Boolean);
+    if (miss.length) itunesLookup(miss).catch(() => {}).then(() => $$('.drow').forEach((row, k) => { const m = cache.get('m:' + picks[k].song); if (m?.artwork_url) row.querySelector('.cover').outerHTML = cover(m); }));
+  },
+  /* Smooth curve of today's scores (kernel density over the 25-point buckets), with the player's spot marked. */
+  curve(b) {
+    const W = Math.max(300, Math.min(1200, ($('#app')?.clientWidth || 640) - 24)), H = W < 600 ? 190 : 250, L = 14, R = 14, T = 36, B = 30, iw = W - L - R, ih = H - T - B;
+    const counts = (b.buckets || []).map(Number), total = counts.reduce((a, c) => a + c, 0) || 1;
+    const mid = k => k * 25 + 12.5, mean = counts.reduce((a, c, k) => a + c * mid(k), 0) / total;
+    const sd = Math.sqrt(counts.reduce((a, c, k) => a + c * (mid(k) - mean) ** 2, 0) / total);
+    const bw = Math.max(45, 1.06 * (sd || 120) * total ** -0.2);
+    const xs = Array.from({ length: 129 }, (_, i) => i * DAILY_MAX / 128);
+    const ys = xs.map(x => counts.reduce((a, c, k) => a + (c ? c * Math.exp(-0.5 * ((x - mid(k)) / bw) ** 2) : 0), 0));
+    const top = Math.max(...ys) || 1, X = v => L + v / DAILY_MAX * iw, Y = v => T + ih - v / top * ih;
+    const line = xs.map((x, i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join('');
+    const area = `${line}L${X(DAILY_MAX)},${T + ih}L${X(0)},${T + ih}Z`;
+    const me = Math.min(DAILY_MAX, Math.max(0, b.score)), meY = Y(xs.length ? ys[Math.round(me / DAILY_MAX * 128)] : 0);
+    const ticks = b.players >= 5 ? (W < 600 ? [['p10', '10%'], ['p50', '50%'], ['p90', '90%']] : [['p10', 'Bottom 10%'], ['p50', 'Middle'], ['p90', 'Top 10%']]).map(([k, t]) => {
+      const x = X(+b[k]); return `<line x1="${x}" x2="${x}" y1="${T}" y2="${T + ih}" class="tk"/><text x="${x}" y="${T + ih + 18}" text-anchor="middle" class="tkl">${t}</text>`; }).join('') : '';
+    const lx = Math.min(W - 60, Math.max(60, X(me)));
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your score of ${b.score} on the curve of today's ${b.players} scores">
+      <defs><clipPath id="dcBeat"><rect x="0" y="0" width="${X(me)}" height="${H}"/></clipPath>
+        <linearGradient id="dcFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF5A36" stop-opacity=".75"/><stop offset="1" stop-color="#FF5A36" stop-opacity=".08"/></linearGradient></defs>
+      <path d="${area}" class="all"/>
+      <path d="${area}" fill="url(#dcFill)" clip-path="url(#dcBeat)" class="beat"/>
+      <path d="${line}" class="ln"/>
+      ${ticks}
+      <line x1="${X(me)}" x2="${X(me)}" y1="${meY}" y2="${T + ih}" class="me"/>
+      <circle cx="${X(me)}" cy="${meY}" r="7" class="dotme"/>
+      <text x="${lx}" y="${Math.max(16, meY - 14)}" text-anchor="middle" class="mel">You · ${fmt(b.score)}</text>
+      <text x="${L}" y="${H - 4}" class="ax">0</text><text x="${W - R}" y="${H - 4}" text-anchor="end" class="ax">${fmt(DAILY_MAX)}</text>
+    </svg>`;
+  },
+  streak(day) {
+    const days = new Set(store.get('dailyDays', [])); days.add(day); store.set('dailyDays', [...days].sort().slice(-400));
+    let n = 0; const t = new Date(day + 'T12:00:00Z');
+    while (days.has(t.toISOString().slice(0, 10))) { n++; t.setUTCDate(t.getUTCDate() - 1); }
+    return n;
+  },
+  async share(el) {
+    const text = this.shareText || '';
+    try {
+      if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text); el.textContent = 'Copied. Paste it anywhere';
+    } catch (e) { if (e?.name !== 'AbortError') { el.textContent = 'Couldn\'t copy'; } }
+  }
+};
+/* ================= /DAILY DECADE ================= */
+
 /* ================= EVENTS ================= */
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -17857,6 +18164,9 @@ document.addEventListener('click', async e => {
   else if (act === 'home') home('back');
   else if (act === 'jump') $('#decades')?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' });
   else if (act === 'decade') startDecade(+el.dataset.d, el);
+  else if (act === 'daily') Daily.home();
+  else if (act === 'daily-go') Daily.begin(el);
+  else if (act === 'daily-share') Daily.share(el);
   else if (act === 'play') { const s = songById(el.dataset.play); if (s) Player.id === s.id ? Player.stop() : Player.play(s); }
   else if (act === 'next') { el.disabled = true; Player.stop(); clearTimeout(autoplayTimer); reveal(); }
   else if (act === 'seeall') { el.disabled = true; Player.stop(); clearTimers(); S.shown = SONGS_PER_YEAR; reveal(); }   // skip straight to the all-ten grid (in streamer mode the chat vote opens there)
@@ -17906,8 +18216,10 @@ if (streaming()) Twitch.connect(STREAM.channel); streamUI();
 /* First paint never waits for the server: home draws at once and the Supabase sign-in runs behind it.
    Only tournament links (?join= / ?tournament) wait, because the lobby needs the server. */
 const tourLink = /[?&](join|tournament)\b/.test(location.search) || location.hash === '#tournaments';
+const dailyLink = /[?&]daily\b/.test(location.search) || location.hash === '#daily';   /* DAILY hook */
 if (/[?&]check\b/.test(location.search)) checkLibrary();
 else if (tourLink) Live.start().finally(() => { if (!Tour.boot()) home('fwd'); });   /* TOURNAMENT hook + LIVE SERVER */
+else if (dailyLink) Daily.home('fwd');
 else if (LEGAL_HASH.test(location.hash)) { legal(location.hash.slice(1), 'fwd'); Live.start(); }   /* LEGAL PAGES */
 else { home('fwd'); Live.start(); }
 }
